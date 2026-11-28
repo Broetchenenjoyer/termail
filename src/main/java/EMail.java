@@ -13,22 +13,30 @@ public class EMail {
 
     private final IMAP imap;
     private final Config cfg;
+    private final boolean isHTMLMail;
 
-    public EMail(String dir, long uid, String sender, String subject, String date, Config cfg, IMAP imap) {
+    public EMail(String dir, long uid, String sender, String subject, String date, String contentType, Config cfg, IMAP imap) {
         this.UID = uid;
         this.SENDER = sender.substring(Math.max(sender.lastIndexOf('<') + 1, 0), sender.lastIndexOf('>') < 0 ? sender.length() : sender.lastIndexOf('>'));
         this.SUBJECT = subject;
         this.DATE = date;
         this.DIR = dir;
-        this.spam = cfg.isSpamDomain(imap.getDomain(sender)) || cfg.isSpamAddress(sender) || cfg.isSpamSubject(subject);
+        this.spam = cfg.isSpamDomain(TLS.getDomain(sender)) || cfg.isSpamAddress(sender) || cfg.isSpamSubject(subject);
         this.imap = imap;
         this.cfg = cfg;
+        this.isHTMLMail = contentType.equals("text/html") || contentType.equals("multipart/alternative") || contentType.equals("multipart/related") || contentType.equals("multipart/mixed");
     }
 
 
 
     public boolean isSpam() {
         return spam;
+    }
+
+
+
+    public boolean isHTMLMail() {
+        return isHTMLMail();
     }
 
 
@@ -78,7 +86,7 @@ public class EMail {
 
             String headers = element.substring(headerStart + 2, tailStart + 2).replaceAll("\r\n[ \t]+", " ");
 
-            String from = "", subject = "", date = "";
+            String from = "", subject = "", date = "", contentType = "";
             for (String line : headers.split("\r\n")) {
                 int colon = line.indexOf(':');
                 if (colon < 0)
@@ -93,9 +101,11 @@ public class EMail {
                     subject = IMAP.decode(value);
                 else if (name.equalsIgnoreCase("Date"))
                     date = TIMEZONE.matcher(value).replaceFirst("");
+                else if (name.equalsIgnoreCase("Content-Type"))
+                    contentType = value.split(";")[0].trim().toLowerCase();
             }
 
-            result.add(new EMail(dir, uid, from, subject, date, cfg, imap));
+            result.add(new EMail(dir, uid, from, subject, date, contentType, cfg, imap));
         }
         return result;
     }

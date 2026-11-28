@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class MailList extends AbstractInteractableComponent<MailList> {
-    private static final int ITEM_HEIGHT = 4; // 3 Zeilen + 1 Leerzeile
+    private static final int ITEM_HEIGHT = 4;
 
     private List<EMail> mails;
     private final int width;
     private int selected = 0;
-    private int scrollTop = 0; // Index der ersten sichtbaren Mail
-    private int visible = 1;   // Anzahl sichtbarer Mails
+    private int scrollTop = 0;
+    private int visible = 1;
     private Consumer<EMail> onSelect = m -> {};
 
     public MailList(List<EMail> mails, int width) {
@@ -86,7 +86,7 @@ public class MailList extends AbstractInteractableComponent<MailList> {
             return Result.HANDLED;
         }
         default -> {
-            return super.handleKeyStroke(key);
+            return Tui.noArrowFocus(super.handleKeyStroke(key));
         }
         }
     }

@@ -4,8 +4,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.luaj.vm2.*;
 import org.luaj.vm2.lib.jse.*;
@@ -30,6 +30,7 @@ public class Config {
     private boolean linewrap = false;
     private int maxLinebreakCount = 1;
     private String texteditor = "native";
+    private boolean emulateHTMLMails = true;
 
     public Config(String path) throws IOException {
         config = new File(path);
@@ -106,6 +107,7 @@ public class Config {
         if (text.istable()) {
             maxLinebreakCount = text.get("max_linebreak_count").optint(1);
             linewrap = text.get("linewrap").optboolean(false);
+            emulateHTMLMails = text.get("emulate_html_mails").optboolean(true);
         }
 
         for (Map.Entry<String, Credentials> set : credentials.entrySet()) {
@@ -176,6 +178,18 @@ public class Config {
 
 
 
+    public boolean wantsHTMLMails() {
+        return emulateHTMLMails;
+    }
+
+
+
+    public String getTextEditor() {
+        return texteditor;
+    }
+
+
+
     public int getSpamAction() {
         return spamAction;
     }
@@ -184,12 +198,6 @@ public class Config {
 
     public String getSpamDestination() {
         return spamDestination;
-    }
-
-
-
-    public String getTextEditor() {
-        return texteditor;
     }
 
 

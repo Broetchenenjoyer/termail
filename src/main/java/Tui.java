@@ -55,6 +55,19 @@ public class Tui extends WindowListenerAdapter {
             accounts = new ComboBox<>(cfg.getEmails()) {
                 @Override
                 public Interactable.Result handleKeyStroke(KeyStroke key) {
+                    switch (key.getKeyType()) {
+                    case ArrowRight -> {
+                        Tui.this.mailDirs.takeFocus();
+                        return Interactable.Result.HANDLED;
+                    }
+                    case ArrowLeft -> {
+                        return Interactable.Result.HANDLED;
+                    }
+                    case Tab -> {
+                        Tui.this.list.takeFocus();
+                        return Interactable.Result.HANDLED;
+                    }
+                    }
                     return Tui.noArrowFocus(super.handleKeyStroke(key));
                 }
             };
@@ -65,6 +78,21 @@ public class Tui extends WindowListenerAdapter {
             mailDirs = new ComboBox<>(cfg.getIMAP(accounts.getSelectedItem()).getFolders().toArray(new String[0])) {
                 @Override
                 public Interactable.Result handleKeyStroke(KeyStroke key) {
+                    switch (key.getKeyType()) {
+                    case ArrowLeft -> {
+                        Tui.this.accounts.takeFocus();
+                        return Interactable.Result.HANDLED;
+                    }
+                    case ArrowRight -> {
+                        return Interactable.Result.HANDLED;
+                    }
+                    case Tab -> {
+                        Tui.this.list.takeFocus();
+                        return Interactable.Result.HANDLED;
+                    }
+                    default -> {
+                    }
+                    }
                     return Tui.noArrowFocus(super.handleKeyStroke(key));
                 }
             };
