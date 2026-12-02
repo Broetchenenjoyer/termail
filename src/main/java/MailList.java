@@ -2,7 +2,13 @@ import com.googlecode.lanterna.SGR;
 import com.googlecode.lanterna.TerminalPosition;
 import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
+import com.googlecode.lanterna.gui2.dialogs.MessageDialog;
+import com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder;
+import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import com.googlecode.lanterna.input.KeyStroke;
+import com.googlecode.lanterna.input.KeyType;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -15,9 +21,11 @@ public class MailList extends AbstractInteractableComponent<MailList> {
     private int scrollTop = 0;
     private int visible = 1;
     private Consumer<EMail> onSelect = m -> {};
+    private Consumer<EMail> onDelete = m -> {};
 
     public MailList(List<EMail> mails, int width) {
-        this.mails = mails;
+        this.mails = new ArrayList<>(mails);
+        this.mails.sort(Comparator.comparing((EMail m) -> m.TIMESTAMP).reversed());
         this.width = width;
     }
 
@@ -45,10 +53,47 @@ public class MailList extends AbstractInteractableComponent<MailList> {
 
 
     public void setMails(List<EMail> mails) {
-        this.mails = mails;
+        this.mails = new ArrayList<>(mails);
+        this.mails.sort(Comparator.comparing((EMail m) -> m.TIMESTAMP).reversed());
         this.selected = 0;
         this.scrollTop = 0;
         invalidate();
+    }
+
+
+
+    public void setOnDelete(Consumer<EMail> onDelete) {
+        this.onDelete = onDelete;
+    }
+
+
+
+    public void remove(EMail m) {
+        mails.remove(m);
+        selected = Math.max(0, Math.min(selected, mails.size() - 1));
+        invalidate();
+    }
+
+
+
+    private void confirmDelete() {
+        EMail m = getSelected();
+        if (m == null || !(getTextGUI() instanceof WindowBasedTextGUI gui))
+            return;
+
+        MessageDialog dialog = new MessageDialogBuilder().setTitle("Delete").setText("Delete this E-Mail?\n\n" + m.SUBJECT).addButton(MessageDialogButton.No).addButton(MessageDialogButton.Yes).build();
+
+        Panel main = (Panel)dialog.getComponent();
+        List<Component> children = main.getChildrenList();
+        Component buttons = children.get(children.size() - 1);
+        buttons.setLayoutData(GridLayout.createLayoutData(GridLayout.Alignment.CENTER, GridLayout.Alignment.CENTER, false, false));
+
+        dialog.setSize(new TerminalSize(40, 10));
+        dialog.setHints(List.of(Window.Hint.CENTERED, Window.Hint.FIXED_SIZE));
+        MessageDialogButton answer = dialog.showDialog(gui);
+
+        if (answer == MessageDialogButton.Yes)
+            onDelete.accept(m);
     }
 
 
@@ -60,31 +105,47 @@ public class MailList extends AbstractInteractableComponent<MailList> {
             move(selected + 1);
             return Result.HANDLED;
         }
+
         case ArrowUp -> {
             move(selected - 1);
             return Result.HANDLED;
         }
+
         case PageDown -> {
             move(selected + visible);
             return Result.HANDLED;
         }
+
         case PageUp -> {
             move(selected - visible);
             return Result.HANDLED;
         }
+
         case Home -> {
             move(0);
             return Result.HANDLED;
         }
+
         case End -> {
             move(mails.size() - 1);
             return Result.HANDLED;
         }
+
         case Enter -> {
             if (getSelected() != null)
                 onSelect.accept(getSelected());
             return Result.HANDLED;
         }
+
+        case Character -> {
+            Character c = key.getCharacter();
+            if (c != null && Character.toLowerCase(c) == 'd' && !key.isCtrlDown() && !key.isAltDown()) {
+                confirmDelete();
+                return Result.HANDLED;
+            }
+            return Tui.noArrowFocus(super.handleKeyStroke(key));
+        }
+
         default -> {
             return Tui.noArrowFocus(super.handleKeyStroke(key));
         }

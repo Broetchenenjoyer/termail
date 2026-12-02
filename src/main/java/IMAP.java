@@ -2,6 +2,7 @@ import java.io.*;
 import java.nio.charset.Charset;
 import java.util.*;
 import java.util.regex.*;
+import java.util.stream.Collectors;
 
 public class IMAP extends TLS {
     private static final Pattern LITERAL = Pattern.compile("\\{(\\d+)\\}$");
@@ -32,17 +33,51 @@ public class IMAP extends TLS {
 
 
     public List<EMail> getMails(String serverDir, int from, int to) throws IOException {
+        String spamDir = this.credential.SPAMDIR == null ? cfg.getSpamDestination() : this.credential.SPAMDIR;
+        boolean inSpamDir = serverDir.equalsIgnoreCase(spamDir);
+
         ArrayList<EMail> mails = new ArrayList<>();
+        ArrayList<EMail> toDelete = new ArrayList<>();
+        ArrayList<EMail> toMove = new ArrayList<>();
+
         int count = select(serverDir);
         if (from < count) {
             for (EMail m : EMail.parse(serverDir, fetchHeaders(count - from, Math.max(1, count - to)), cfg, this)) {
                 if (!m.isSpam()) {
                     mails.add(m);
+                    continue;
+                }
+
+                switch (cfg.getSpamAction()) {
+                case Config.HIDE -> {
+                    if (inSpamDir) {
+                        mails.add(m);
+                    }
+                }
+
+                case Config.MOVE -> {
+                    if (inSpamDir) {
+                        mails.add(m);
+                    } else {
+                        toMove.add(m);
+                    }
+                }
+
+                case Config.DELETE -> {
+                    toDelete.add(m);
+                }
+
+                default -> {
+                    mails.add(m);
+                }
                 }
             }
         }
-        return mails.reversed();
-    }
+
+        this.moveMails(toMove, spamDir);
+        this.deleteMails(toDelete);
+        return mails;
+   }
 
 
 
@@ -55,11 +90,13 @@ public class IMAP extends TLS {
 
 
     public void moveMails(List<EMail> mails, String target) throws IOException {
-        for (EMail m : mails) {
-            move(m.UID, target);
-        }
+        if (mails.isEmpty())
+            return;
+        String set = mails.stream().map(m -> String.valueOf(m.UID)).collect(Collectors.joining(","));
+        command("UID COPY " + set + " " + quote(target));
+        command("UID STORE " + set + " +FLAGS (\\Deleted)");
+        command("UID EXPUNGE " + set);
     }
-
 
 
     public String fetchText(long uid) throws IOException {
@@ -203,7 +240,18 @@ public class IMAP extends TLS {
 
 
     public List<String> fetchHeaders(int from, int to) throws IOException {
-        return command("FETCH " + from + ":" + to + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])");
+        return command("FETCH " + from + ":" + to + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE)])");
+    }
+
+
+
+    public boolean isBodyStructure(long uid, String type, String subtype) throws IOException {
+        for (String s : command("UID FETCH " + uid + " (BODYSTRUCTURE)")) {
+            if (s.toUpperCase().contains("\"" + type.toUpperCase() + "\" \"" + subtype.toUpperCase() + "\"")) {
+                return true;
+            }
+        }
+        return false;
     }
 
 

@@ -12,7 +12,7 @@ import org.luaj.vm2.lib.jse.*;
 
 public class Config {
 
-    public static final int HIDE = 0, DELETE = 1, MOVE = 2;
+    public static final int NONE = -1, HIDE = 0, DELETE = 1, MOVE = 2;
     private static final Globals globals = JsePlatform.standardGlobals();
 
     private final File config;
@@ -25,7 +25,7 @@ public class Config {
     private final List<String> spamMails = new ArrayList<>();
     private final List<Pattern> spamRegex = new ArrayList<>();
     private int spamAction = HIDE;
-    private String spamDestination = "Spam";
+    private String spamDestination = null;
 
     private boolean linewrap = false;
     private int maxLinebreakCount = 1;
@@ -46,7 +46,7 @@ public class Config {
         if (mails.istable()) {
             for (int i = 1; i <= mails.length(); i++) {
                 LuaValue login = mails.get(i);
-                Credentials credential = new Credentials(login.get("mail").tojstring(), login.get("pw").tojstring(), login.get("starting_folder").tojstring());
+                Credentials credential = new Credentials(login.get("mail").tojstring(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"));
                 credentials.put(login.get("mail").tojstring(), credential);
             }
         }
@@ -89,13 +89,19 @@ public class Config {
                 switch (spamfilter.get("action").tojstring().split(" ")[0]) {
                 case "move" -> {
                     spamAction = MOVE;
-                    spamDestination = spamfilter.get("action").tojstring().split(" ")[1];
+                    String[] parts = spamfilter.get("action").tojstring().split(" ");
+                    if (parts.length < 1) {
+                        spamDestination = parts[1];
+                    }
                 }
                 case "hide" -> {
                     spamAction = HIDE;
                 }
                 case "delete" -> {
                     spamAction = DELETE;
+                }
+                case "none" -> {
+                    spamAction = NONE;
                 }
                 }
             }

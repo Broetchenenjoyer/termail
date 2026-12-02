@@ -30,6 +30,13 @@ public class Tui extends WindowListenerAdapter {
         // needed so the terminals colors and so on can be used
         theme = SimpleTheme.makeTheme(false, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT, TextColor.ANSI.BLACK, TextColor.ANSI.WHITE, TextColor.ANSI.DEFAULT);
 
+        SimpleTheme.Definition btn = theme.addOverride(Button.class, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT);
+        btn.setSelected(TextColor.ANSI.BLACK, TextColor.ANSI.WHITE);
+        btn.setActive(TextColor.ANSI.BLACK, TextColor.ANSI.WHITE);
+        btn.setPreLight(TextColor.ANSI.BLACK, TextColor.ANSI.WHITE);
+        btn.setCharacter("LEFT_BORDER", '[');
+        btn.setCharacter("RIGHT_BORDER", ']');
+
         Screen screen = new TerminalScreen(new DefaultTerminalFactory().createTerminal());
         screen.startScreen();
 
@@ -45,6 +52,9 @@ public class Tui extends WindowListenerAdapter {
             detail = new TextBox(new TerminalSize(40, 10), TextBox.Style.MULTI_LINE) {
                 @Override
                 public Interactable.Result handleKeyStroke(KeyStroke key) {
+                    if (key.getKeyType() == KeyType.Tab || key.getKeyType() == KeyType.ReverseTab) {
+                        return Interactable.Result.HANDLED;
+                    }
                     return Tui.noArrowFocus(super.handleKeyStroke(key));
                 }
             };
@@ -104,6 +114,7 @@ public class Tui extends WindowListenerAdapter {
             list = new MailList(cfg.getIMAP(accounts.getSelectedItem()).getMails(mailDirs.getSelectedItem(), 0, 32), 32);
             list.setLayoutData(LinearLayout.createLayoutData(LinearLayout.Alignment.Fill, LinearLayout.GrowPolicy.CanGrow));
             list.setOnSelect(m -> readMail(m));
+            list.setOnDelete(m -> deleteMail(m));
             list.setPreferredSize(new TerminalSize(Math.max(20, screen.getTerminalSize().getColumns() / 4), 0));
 
             accountsBox.setLayoutData(LinearLayout.createLayoutData(LinearLayout.Alignment.Fill));
@@ -180,11 +191,26 @@ public class Tui extends WindowListenerAdapter {
 
     private void readMail(EMail m) {
         inTextBox = true;
-        mailBody = m.getMailBodyFormated(accounts.getSelectedItem());
+        mailBody = m.getMailBodyFormated();
         wrapText(mailBody);
         detail.setEnabled(inTextBox);
         detail.takeFocus();
         detail.setCaretPosition(0, 0);
+    }
+
+
+
+    private void deleteMail(EMail m) {
+        try {
+            IMAP imap = cfg.getIMAP(accounts.getSelectedItem());
+            imap.select(m.DIR); // UIDs gelten nur im selektierten Ordner
+            imap.delete(m.UID);
+            list.remove(m);
+            detail.setText("");
+            mailBody = "";
+        } catch (Exception e) {
+            detail.setText("Fehler: " + e.getMessage());
+        }
     }
 
 

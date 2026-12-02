@@ -47,7 +47,7 @@ public class SMTP extends TLS {
 
 
 
-    public void sendMail(String sender, String recipient, String subject, String[] content) throws IOException {
+    public void sendMail(String sender, String recipient, String subject, String[] content, boolean html) throws IOException {
         connect(cfg.getMailServer(getDomain(sender)).SMTP, cfg.getMailServer(getDomain(sender)).SMTPPORT);
         auth(cfg.getCredentials(sender).B64);
 
@@ -66,7 +66,11 @@ public class SMTP extends TLS {
         send("Message-ID: <" + java.util.UUID.randomUUID() + "@" + getDomain(sender) + ">");
         send("MIME-Version: 1.0");
 
-        send("Content-Type: text/plain; charset=UTF-8");
+        if (html) {
+            send("Content-Type: text/html; charset=UTF-8");
+        } else {
+            send("Content-Type: text/plain; charset=UTF-8");
+        }
         send("");
 
         for (String line : content) {
@@ -83,7 +87,7 @@ public class SMTP extends TLS {
 
 
 
-    public void sendMail(String sender, String recipient, String subject, String[] content, Path[] attachments) throws IOException {
+    public void sendMail(String sender, String recipient, String subject, String[] content, Path[] attachments, boolean html) throws IOException {
         connect(cfg.getMailServer(getDomain(sender)).SMTP, cfg.getMailServer(getDomain(sender)).SMTPPORT);
         auth(cfg.getCredentials(sender).B64);
 
@@ -107,7 +111,11 @@ public class SMTP extends TLS {
         send("");
 
         send("--" + boundary);
-        send("Content-Type: text/plain; charset=UTF-8");
+        if (html) {
+            send("Content-Type: text/html; charset=UTF-8");
+        } else {
+            send("Content-Type: text/plain; charset=UTF-8");
+        }
         send("Content-Transfer-Encoding: 8bit");
         send("");
         for (String line : content) {

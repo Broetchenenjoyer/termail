@@ -1,5 +1,6 @@
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 
 public class Main {
     private static SMTP smtp;
@@ -32,7 +33,7 @@ public class Main {
 
     private static void runArgs(String[] args) {
         String sender = "", reciever = "", subject = "", message = "";
-        boolean send = false;
+        boolean send = false, html = false;
         Path[] attachments = null;
         try {
             for (String s : args) {
@@ -45,6 +46,19 @@ public class Main {
                 case "help" -> {
                     help();
                     return;
+                }
+
+                case "get_inbox" -> {
+                    try {
+                        for (EMail mail : cfg.getIMAP(split[1]).getMails("INBOX", 0, 30)) {
+                            mail.print();
+                        }
+                    } catch (IOException e) {
+                    }
+                }
+
+                case "html_mail" -> {
+                    html = Boolean.parseBoolean(split[1]);
                 }
 
                 case "send" -> {
@@ -77,8 +91,8 @@ public class Main {
                 }
 
                 default -> {
-                        System.err.println("unknown argument: " + s);
-                        System.out.println("To get an overview of arguments run \"help\"");
+                    System.err.println("unknown argument: " + s);
+                    System.out.println("To get an overview of arguments run \"help\"");
                 }
                 }
             }
@@ -90,9 +104,9 @@ public class Main {
         try {
             if (send && !sender.isBlank() && !reciever.isBlank() && !subject.isBlank() && !message.isEmpty()) {
                 if (attachments == null) {
-                    smtp.sendMail(sender, reciever, subject, message.split("\n"));
+                    smtp.sendMail(sender, reciever, subject, message.split("\n"), html);
                 } else {
-                    smtp.sendMail(sender, reciever, subject, message.split("\n"), attachments);
+                    smtp.sendMail(sender, reciever, subject, message.split("\n"), attachments, html);
                 }
                 System.out.println("Mail sent");
             }

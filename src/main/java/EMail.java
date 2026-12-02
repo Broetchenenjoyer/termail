@@ -1,3 +1,7 @@
+import java.io.IOException;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -11,20 +15,22 @@ public class EMail {
     public final String SENDER, SUBJECT, DATE, DIR;
     private final boolean spam;
 
+    public final Instant TIMESTAMP;
+
     private final IMAP imap;
     private final Config cfg;
-    private final boolean isHTMLMail;
+    private Boolean isHtml = null;
 
-    public EMail(String dir, long uid, String sender, String subject, String date, String contentType, Config cfg, IMAP imap) {
+    public EMail(String dir, long uid, String sender, String subject, String date, Config cfg, IMAP imap) {
         this.UID = uid;
         this.SENDER = sender.substring(Math.max(sender.lastIndexOf('<') + 1, 0), sender.lastIndexOf('>') < 0 ? sender.length() : sender.lastIndexOf('>'));
         this.SUBJECT = subject;
-        this.DATE = date;
+        this.DATE = TIMEZONE.matcher(date).replaceFirst("");
+        this.TIMESTAMP = parseDate(date);
         this.DIR = dir;
         this.spam = cfg.isSpamDomain(TLS.getDomain(sender)) || cfg.isSpamAddress(sender) || cfg.isSpamSubject(subject);
         this.imap = imap;
         this.cfg = cfg;
-        this.isHTMLMail = contentType.equals("text/html") || contentType.equals("multipart/alternative") || contentType.equals("multipart/related") || contentType.equals("multipart/mixed");
     }
 
 
@@ -35,13 +41,23 @@ public class EMail {
 
 
 
-    public boolean isHTMLMail() {
-        return isHTMLMail();
+    public boolean isHtml() {
+        return isHtml;
     }
 
 
 
-    public String getMailBody(String mailAdr) {
+    public void print() {
+        System.out.println("UID: " + this.UID);
+        System.out.println("Sender: " + this.SENDER);
+        System.out.println("Date: " + this.DATE);
+        System.out.println("Subject: " + this.SUBJECT);
+        System.out.println("Body: " + this.getMailBodyFormated());
+    }
+
+
+
+    public String getMailBody() {
         try {
             try {
                 imap.select(DIR);
@@ -58,8 +74,24 @@ public class EMail {
 
 
 
-    public String getMailBodyFormated(String mailAdr) {
-        return getMailBody(mailAdr).replaceAll("(?:\\r?\\n){" + (cfg.getMaxLineBreakCount() + 1) + ",}", "\n".repeat(cfg.getMaxLineBreakCount()));
+    public String getMailBodyFormated() {
+        try {
+            if (isHtml == null)
+                isHtml = imap.isBodyStructure(this.UID, "TEXT", "HTML");
+        } catch (IOException e) {
+        }
+        return getMailBody().replaceAll("(?:\\r?\\n){" + (cfg.getMaxLineBreakCount() + 1) + ",}", "\n".repeat(cfg.getMaxLineBreakCount()));
+    }
+
+
+
+    private static Instant parseDate(String raw) {
+        try {
+            String s = raw.replaceAll("\\s*\\(.*\\)\\s*$", "").trim(); // Kommentar wie "(CET)" entfernen
+            return ZonedDateTime.parse(s, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+        } catch (Exception e) {
+            return Instant.EPOCH; // ungültiges Datum: ans Ende
+        }
     }
 
 
@@ -86,7 +118,7 @@ public class EMail {
 
             String headers = element.substring(headerStart + 2, tailStart + 2).replaceAll("\r\n[ \t]+", " ");
 
-            String from = "", subject = "", date = "", contentType = "";
+            String from = "", subject = "", date = "";
             for (String line : headers.split("\r\n")) {
                 int colon = line.indexOf(':');
                 if (colon < 0)
@@ -101,11 +133,9 @@ public class EMail {
                     subject = IMAP.decode(value);
                 else if (name.equalsIgnoreCase("Date"))
                     date = TIMEZONE.matcher(value).replaceFirst("");
-                else if (name.equalsIgnoreCase("Content-Type"))
-                    contentType = value.split(";")[0].trim().toLowerCase();
             }
 
-            result.add(new EMail(dir, uid, from, subject, date, contentType, cfg, imap));
+            result.add(new EMail(dir, uid, from, subject, date, cfg, imap));
         }
         return result;
     }
