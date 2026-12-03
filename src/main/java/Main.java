@@ -123,6 +123,9 @@ public class Main {
 
             To run the programm without ui:
             use 'noui'
+
+            To check your retrieve your E-Mails;
+            use 'get_inbox=<Mail>'
             """);
     }
 }

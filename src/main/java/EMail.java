@@ -13,9 +13,10 @@ public class EMail {
 
     public final long UID;
     public final String SENDER, SUBJECT, DATE, DIR;
-    private final boolean spam;
 
     public final Instant TIMESTAMP;
+
+    private final boolean spam;
 
     private final IMAP imap;
     private final Config cfg;
@@ -86,11 +87,17 @@ public class EMail {
 
 
     private static Instant parseDate(String raw) {
+        String s = raw.replaceAll("\\s*\\(.*\\)\\s*$", "").replaceAll("\\s+", " ").trim();
         try {
-            String s = raw.replaceAll("\\s*\\(.*\\)\\s*$", "").trim(); // Kommentar wie "(CET)" entfernen
             return ZonedDateTime.parse(s, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
         } catch (Exception e) {
-            return Instant.EPOCH; // ungültiges Datum: ans Ende
+            try {
+                return java.time.OffsetDateTime
+                    .parse(s, DateTimeFormatter.ofPattern("[EEE, ]d MMM yyyy HH:mm[:ss] Z", java.util.Locale.ENGLISH))
+                    .toInstant();
+            } catch (Exception e2) {
+                return Instant.EPOCH;
+            }
         }
     }
 
@@ -132,7 +139,7 @@ public class EMail {
                 else if (name.equalsIgnoreCase("Subject"))
                     subject = IMAP.decode(value);
                 else if (name.equalsIgnoreCase("Date"))
-                    date = TIMEZONE.matcher(value).replaceFirst("");
+                    date = value;
             }
 
             result.add(new EMail(dir, uid, from, subject, date, cfg, imap));

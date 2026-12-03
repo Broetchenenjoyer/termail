@@ -6,7 +6,6 @@ import com.googlecode.lanterna.gui2.dialogs.MessageDialog;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
 import com.googlecode.lanterna.input.KeyStroke;
-import com.googlecode.lanterna.input.KeyType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -46,6 +45,7 @@ public class MailList extends AbstractInteractableComponent<MailList> {
     private void move(int index) {
         if (mails.isEmpty())
             return;
+
         selected = Math.max(0, Math.min(mails.size() - 1, index));
         invalidate();
     }
