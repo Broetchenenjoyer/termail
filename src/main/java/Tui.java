@@ -9,6 +9,7 @@ import com.googlecode.lanterna.screen.Screen;
 import com.googlecode.lanterna.screen.TerminalScreen;
 import com.googlecode.lanterna.terminal.DefaultTerminalFactory;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Tui extends WindowListenerAdapter {
@@ -216,9 +217,25 @@ public class Tui extends WindowListenerAdapter {
 
 
     private void wrapText(String text) {
-        int w = detail.getSize().getColumns() - 1;
-        List<String> lines = TerminalTextUtils.getWordWrappedText(w, text.split("\n", -2));
-        detail.setText(String.join("\n", lines));
+        int w = Math.max(10, detail.getSize().getColumns() - 1);
+        List<String> out = new ArrayList<>();
+        for (String line : sanitize(text).split("\n", -1)) {
+            while (line.length() > w) {
+                int cut = line.lastIndexOf(' ', w);
+                if (cut <= 0)
+                    cut = w;
+                out.add(line.substring(0, cut));
+                line = line.substring(cut).stripLeading();
+            }
+            out.add(line);
+        }
+        detail.setText(String.join("\n", out));
+    }
+
+
+
+    private static String sanitize(String s) {
+        return s.replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ").replaceAll("[\\p{Cc}&&[^\n]]", "").replaceAll("[\\u200B-\\u200F\\u2028-\\u202F\\u2060\\uFEFF]", "").replaceAll("[\\x{10000}-\\x{10FFFF}]", " ");
     }
 
 

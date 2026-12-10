@@ -77,7 +77,7 @@ public class IMAP extends TLS {
         this.moveMails(toMove, spamDir);
         this.deleteMails(toDelete);
         return mails;
-   }
+    }
 
 
 
@@ -100,15 +100,20 @@ public class IMAP extends TLS {
 
 
     public String fetchText(long uid) throws IOException {
+        return fetchText(uid, false);
+    }
+
+
+
+    public String fetchText(long uid, boolean plainOnly) throws IOException {
         for (String l : fetchMessage(uid)) {
             int s = l.indexOf("\r\n");
             int e = l.lastIndexOf(')');
             if (l.startsWith("* ") && s > 0 && e > s)
-                return MimeParser.text(l.substring(s + 2, e));
+                return MimeParser.text(l.substring(s + 2, e), plainOnly);
         }
         return "";
     }
-
 
 
     public List<String> command(String cmd) throws IOException {

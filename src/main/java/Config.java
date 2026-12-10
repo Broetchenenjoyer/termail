@@ -237,18 +237,7 @@ public class Config {
                 -- this is an automatically generated config, this config will generate, if you run termail without config.
                 -- to be able to use termail you will have to specify atleast one E-Mail and the correspondig password, otherwise it cant do its job and throw an Exception, and I am to lazy to add login.
 
-                -- █▄▄                                   ▄▄▄                           ▄▄      ▄▄▄▄▄▄▄▄         ▄▄▄▄▄▄▄▄         ▄▄▄▄▄▄▄▄         ▄▄▄▄▄▄▄▄         ▄▄▄▄▄   
-                -- ▐███▄▄               ▄▄     ▄▄▄      ░████▌             ▄▄▄▄▄     ▄▄▄▀▓▌   ▄▄██▓▀▀▀██▓▄▄    ▄▄██▓▀▀▀██▓▄▄    ▄▄██▓▀▀▀██▓▄▄    ▄▄██▓▀▀▀██▓▄▄   ▄▄█▀█▓▀██▄▄
-                -- ▐█▄███             ▄▄█▌     ▐███     █▓▄█▓█▌            ██████   ▐█████▌ ▄▄███▄████▓▄██▀  ▄▄███▄████▓▄██▀  ▄▄███▄████▓▄██▀  ▄▄███▄████▓▄██▀  █████▓▀▀█▓█▀
-                -- ▐█▄█▓█▌           ▒▓██▌     ▐█▄██   ▐██████▓▌           ███▄██▌   ▐▓▄▓█▌▐█▄█▓█▀    ▀▀█   ▐█▄█▓█▀    ▀▀█   ▐█▄█▓█▀    ▀▀█   ▐█▄█▓█▀    ▀▀█    █▓█▄█▄    ▀ 
-                -- ▐▐███▓▌          ░▓███▌      ▐██▓▌  ░███████▌           ▐█████▌   ▐█▓███ ▐███████▒▌       ▐███████▒▌       ▐███████▒▌       ▐███████▒▌        ▀▀██▓▄▄    
-                -- ▐█████▌          ▐████▌      ▐███▌ ▐███▓ ▀███▌          ▐█████████▓████▒▐█████▌          ▐█████▌          ▐█████▌          ▐█████▌              ▀█████░░▄
-                --  ▐█▄▄██▄▄         ▐███▓▄    ▄▓██▌  ▐██████████▌          ▀▀▀▀▀▀▀▀▀▀████░ ▐█▄▄██▄▄         ▐█▄▄██▄▄         ▐█▄▄██▄▄         ▐█▄▄██▄▄         ▐█▄    ▓█▄▄▌
-                --   ▀▐█████▓████▓░█ ▀█████▓███████  ▐██████▀██▓██▌        ▐████▌    ▐▓████  ▀▐█████▓████▓░█  ▀▐█████▓████▓░█  ▀▐█████▓████▓░█  ▀▐█████▓████▓░█▓██████████▓▌
-                --      ▀▀▀▀██████▓    ▀▀▀▀████▀▀    ▀▓█▓    ▐█████        ▐███▓██▄▄▄████▀▀     ▀▀▀▀██████▓      ▀▀▀▀██████▓      ▀▀▀▀██████▓      ▀▀▀▀██████▓  ▀▀▀▓█████▀▀ 
-                --                                            █▀▀▀▀         ▀▀▀▀▀▀▀▀▀▀▀▀▀                                                                                   
-
-                config = {
+                                config = {
                     mails = {
                         -- you can set your E-Mails and corresponding passwords directly, write a function, or do what ever to retieve them.
                         -- if you want to be save retrieve them from a passwordmanager and dont put them here in PLAIN TEXT!!!
@@ -272,6 +261,7 @@ public class Config {
                     text = {
                         max_linebreak_count = 1,
                         textwrap = false,
+                        emulate_html_mails = true,
                     },
                     
                     -- this is a spamfilter, it filters spam, because spam exists
@@ -292,6 +282,7 @@ public class Config {
                         -- "hide" (doesn't show up in your tui and is the default), 
                         -- "delete" (deletes the mails directly),
                         -- "move [destination]" (moves the mails to your specified destination)
+                        -- "none"
                         action = "hide",
                         
                         -- I hate spam, have multiple E-Mails and dont want to make a spamfilter for all of them, so here we are

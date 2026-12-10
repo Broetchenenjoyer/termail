@@ -7,15 +7,17 @@ public class Main {
     private static Config cfg;
 
     private static boolean ui = true;
+    private static String configPath = null;
 
     public static void main(String[] args) {
         try {
-            cfg = new Config(System.getProperty("user.home") + "/.config/termail/config.lua");
+            runArgs(args);
+
+            cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath);
 
             cfg.loginAll();
             smtp = new SMTP(cfg);
 
-            runArgs(args);
 
             if (ui) {
                 new Tui(cfg, smtp);
@@ -32,13 +34,15 @@ public class Main {
 
 
     private static void runArgs(String[] args) {
-        String sender = "", reciever = "", subject = "", message = "";
-        boolean send = false, html = false;
-        Path[] attachments = null;
         try {
             for (String s : args) {
                 String[] split = s.split("=");
                 switch (split[0].trim()) {
+
+                case "config-path" -> {
+                    configPath = split[1];
+                }
+
                 case "noui" -> {
                     ui = false;
                 }
@@ -49,45 +53,6 @@ public class Main {
                 }
 
                 case "get_inbox" -> {
-                    try {
-                        for (EMail mail : cfg.getIMAP(split[1]).getMails("INBOX", 0, 30)) {
-                            mail.print();
-                        }
-                    } catch (IOException e) {
-                    }
-                }
-
-                case "html_mail" -> {
-                    html = Boolean.parseBoolean(split[1]);
-                }
-
-                case "send" -> {
-                    send = true;
-                }
-
-                case "sender" -> {
-                    sender = split[1];
-                }
-
-                case "reciever" -> {
-                    reciever = split[1];
-                }
-
-                case "subject" -> {
-                    subject = split[1];
-                }
-
-                case "message" -> {
-                    message = split[1];
-                }
-
-                case "attachments" -> {
-                    String[] paths = s.split("={")[1].substring(0, s.split("={")[1].length() - 1).split(",");
-                    attachments = new Path[paths.length];
-
-                    for (int i = 0; i < paths.length; i++) {
-                        attachments[i] = Path.of(paths[i]);
-                    }
                 }
 
                 default -> {
@@ -98,20 +63,6 @@ public class Main {
             }
         } catch (IndexOutOfBoundsException ioobe) {
             System.err.println("Invalid arguments: " + ioobe.getMessage());
-            ioobe.printStackTrace();
-        }
-
-        try {
-            if (send && !sender.isBlank() && !reciever.isBlank() && !subject.isBlank() && !message.isEmpty()) {
-                if (attachments == null) {
-                    smtp.sendMail(sender, reciever, subject, message.split("\n"), html);
-                } else {
-                    smtp.sendMail(sender, reciever, subject, message.split("\n"), attachments, html);
-                }
-                System.out.println("Mail sent");
-            }
-        } catch (IOException ioe) {
-            System.err.println("Could not send Mail: " + ioe.getMessage());
         }
     }
 

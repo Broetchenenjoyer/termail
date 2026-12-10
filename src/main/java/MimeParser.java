@@ -1,88 +1,135 @@
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.*;
-import java.util.*;
+import java.util.Base64;
 import java.util.regex.*;
 
 public class MimeParser {
 
+    /**
+     * Liefert HTML, falls vorhanden, sonst Plaintext.
+     */
     public static String text(String raw) {
-        String t = find(raw, "text/plain");
-        if (t != null)
-            return t;
-        t = find(raw, "text/html");
-        return t == null ? "" : t.replaceAll("(?is)<(script|style).*?</\\1>", "").replaceAll("<[^>]+>", "").replaceAll("\n{3,}", "\n\n").trim();
+        String[] out = new String[2]; // [0]=html, [1]=plain
+        walk(raw, out);
+        return out[0] != null ? out[0] : out[1] != null ? out[1]
+                                                        : "";
     }
 
 
 
-    private static String find(String raw, String wanted) {
-        int i = raw.indexOf("\r\n\r\n");
-        String head = i < 0 ? raw : raw.substring(0, i);
-        String body = i < 0 ? "" : raw.substring(i + 4);
-        Map<String, String> h = headers(head);
+    public static String text(String raw, boolean plainOnly) {
+        String[] out = new String[2]; // [0]=html, [1]=plain
+        walk(raw, out);
+        if (plainOnly) {
+            if (out[1] != null)
+                return out[1];
+            return out[0] != null ? htmlToText(out[0]) : "";
+        }
+        return out[0] != null ? out[0] : out[1] != null ? out[1] : "";
+    }
 
-        String ct = h.getOrDefault("content-type", "text/plain");
+
+
+    private static String htmlToText(String h) {
+        h = h.replaceAll("(?is)<(script|style|head)[^>]*>.*?</\\1>", "")
+                .replaceAll("(?i)<br\\s*/?>", "\n")
+                .replaceAll("(?i)</(p|div|tr|li|h[1-6]|table)>", "\n")
+                .replaceAll("(?s)<[^>]+>", "")
+                .replace("&nbsp;", " ")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&")
+                .replaceAll("[ \t]+\n", "\n")
+                .replaceAll("\n{3,}", "\n\n");
+        return h.strip();
+    }
+
+
+
+    private static void walk(String raw, String[] out) {
+        int i = raw.indexOf("\r\n\r\n");
+        String head = (i < 0 ? raw : raw.substring(0, i)).replaceAll("\r\n[ \t]+", " ");
+        String body = i < 0 ? "" : raw.substring(i + 4);
+
+        String ct = header(head, "Content-Type");
+        if (ct == null)
+            ct = "text/plain";
         String type = ct.split(";")[0].trim().toLowerCase();
 
         if (type.startsWith("multipart/")) {
             String b = param(ct, "boundary");
             if (b == null)
-                return null;
+                return;
             String[] parts = ("\r\n" + body).split("\r\n--" + Pattern.quote(b));
-            for (int k = 1; k < parts.length; k++) { // [0] = Preamble überspringen
-                String part = parts[k];
-                if (part.startsWith("--"))
-                    break; // Ende-Marker
-                String r = find(part.replaceFirst("^[ \t]*\r\n", ""), wanted);
-                if (r != null)
-                    return r;
+            for (int k = 1; k < parts.length; k++) { // 0 = Preamble
+                String p = parts[k];
+                if (p.startsWith("--"))
+                    break; // Abschluss-Boundary
+                walk(p.startsWith("\r\n") ? p.substring(2) : p, out);
             }
-            return null;
+            return;
         }
-        if (!type.equals(wanted))
-            return null;
 
-        String cte = h.getOrDefault("content-transfer-encoding", "7bit").trim().toLowerCase();
-        byte[] data;
-        switch (cte) {
-        case "base64" -> data = Base64.getMimeDecoder().decode(body.trim());
-        case "quoted-printable" -> data = qp(body);
-        default -> data = body.getBytes(StandardCharsets.ISO_8859_1);
+        String disp = header(head, "Content-Disposition");
+        if (disp != null && disp.toLowerCase().startsWith("attachment"))
+            return;
+
+        boolean html = type.equals("text/html");
+        if (!html && !type.equals("text/plain"))
+            return;
+        if (out[html ? 0 : 1] != null)
+            return; // erste Fassung gewinnt
+
+        String cte = header(head, "Content-Transfer-Encoding");
+        byte[] data = body.getBytes(StandardCharsets.ISO_8859_1);
+        if (cte != null) {
+            switch (cte.trim().toLowerCase()) {
+            case "base64" -> data = Base64.getMimeDecoder().decode(data);
+            case "quoted-printable" -> data = qp(data);
+            }
         }
-        String cs = param(ct, "charset");
+
+        Charset cs = StandardCharsets.UTF_8;
+        String cset = param(ct, "charset");
         try {
-            return new String(data, cs == null ? StandardCharsets.UTF_8 : Charset.forName(cs));
-        } catch (Exception e) {
-            return new String(data, StandardCharsets.UTF_8);
+            if (cset != null)
+                cs = Charset.forName(cset);
+        } catch (Exception ignored) {
         }
+        out[html ? 0 : 1] = new String(data, cs);
     }
 
-    private static Map<String, String> headers(String head) {
-        Map<String, String> m = new HashMap<>();
-        for (String line : head.replaceAll("\r\n[ \t]+", " ").split("\r\n")) {
-            int c = line.indexOf(':');
-            if (c > 0)
-                m.put(line.substring(0, c).trim().toLowerCase(), line.substring(c + 1).trim());
-        }
-        return m;
-    }
 
-    private static String param(String header, String name) {
-        Matcher m = Pattern.compile(name + "=\"?([^\";\\s]+)\"?", Pattern.CASE_INSENSITIVE).matcher(header);
-        return m.find() ? m.group(1) : null;
-    }
 
-    private static byte[] qp(String s) {
-        s = s.replace("=\r\n", "");
+    private static byte[] qp(byte[] in) {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '=' && i + 2 < s.length()) {
-                o.write(Integer.parseInt(s.substring(i + 1, i + 3), 16));
-                i += 2;
+        for (int i = 0; i < in.length; i++) {
+            if (in[i] == '=') {
+                if (i + 1 < in.length && (in[i + 1] == '\r' || in[i + 1] == '\n')) { // Soft Break
+                    i += (in[i + 1] == '\r' && i + 2 < in.length && in[i + 2] == '\n') ? 2 : 1;
+                } else if (i + 2 < in.length) {
+                    o.write(Integer.parseInt("" + (char)in[i + 1] + (char)in[i + 2], 16));
+                    i += 2;
+                }
             } else
-                o.write(c);
+                o.write(in[i]);
         }
         return o.toByteArray();
+    }
+
+
+
+    private static String header(String head, String name) {
+        Matcher m = Pattern.compile("(?im)^" + name + ":\\s*(.*)$").matcher(head);
+        return m.find() ? m.group(1).trim() : null;
+    }
+
+
+
+    private static String param(String value, String name) {
+        Matcher m = Pattern.compile("(?i)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|([^;\\s]+))").matcher(value);
+        return m.find() ? (m.group(1) != null ? m.group(1) : m.group(2)) : null;
     }
 }

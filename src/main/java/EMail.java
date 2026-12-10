@@ -20,7 +20,6 @@ public class EMail {
 
     private final IMAP imap;
     private final Config cfg;
-    private Boolean isHtml = null;
 
     public EMail(String dir, long uid, String sender, String subject, String date, Config cfg, IMAP imap) {
         this.UID = uid;
@@ -42,12 +41,6 @@ public class EMail {
 
 
 
-    public boolean isHtml() {
-        return isHtml;
-    }
-
-
-
     public void print() {
         System.out.println("UID: " + this.UID);
         System.out.println("Sender: " + this.SENDER);
@@ -62,7 +55,7 @@ public class EMail {
         try {
             try {
                 imap.select(DIR);
-                return imap.fetchText(UID);
+                return imap.fetchText(UID, !cfg.wantsHTMLMails());
             } finally {
                 try {
                 } catch (Exception ignored) {
@@ -76,11 +69,6 @@ public class EMail {
 
 
     public String getMailBodyFormated() {
-        try {
-            if (isHtml == null)
-                isHtml = imap.isBodyStructure(this.UID, "TEXT", "HTML");
-        } catch (IOException e) {
-        }
         return getMailBody().replaceAll("(?:\\r?\\n){" + (cfg.getMaxLineBreakCount() + 1) + ",}", "\n".repeat(cfg.getMaxLineBreakCount()));
     }
 
@@ -92,9 +80,7 @@ public class EMail {
             return ZonedDateTime.parse(s, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
         } catch (Exception e) {
             try {
-                return java.time.OffsetDateTime
-                    .parse(s, DateTimeFormatter.ofPattern("[EEE, ]d MMM yyyy HH:mm[:ss] Z", java.util.Locale.ENGLISH))
-                    .toInstant();
+                return java.time.OffsetDateTime.parse(s, DateTimeFormatter.ofPattern("[EEE, ]d MMM yyyy HH:mm[:ss] Z", java.util.Locale.ENGLISH)).toInstant();
             } catch (Exception e2) {
                 return Instant.EPOCH;
             }
