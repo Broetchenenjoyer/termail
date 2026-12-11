@@ -1,23 +1,34 @@
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.StringJoiner;
 
 public class Main {
     private static SMTP smtp;
     private static Config cfg;
+    private static HashMap<String, Command> commands = new HashMap<>();
+    private static List<Command> postProtokolCommands = new ArrayList<>();
 
     private static boolean ui = true;
-    private static String configPath = null;
+    private static Path configPath = null;
 
     public static void main(String[] args) {
+        initCommands();
         try {
             runArgs(args);
 
-            cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath);
-
+            cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath.toString());
             cfg.loginAll();
             smtp = new SMTP(cfg);
 
+            runPostArgs();
+
+            // Commands are no longer needed for anything so this hopefully clears a bit of Memory o_o
+            commands = null;
+            postProtokolCommands = null;
+            args = null;
 
             if (ui) {
                 new Tui(cfg, smtp);
@@ -34,49 +45,94 @@ public class Main {
 
 
     private static void runArgs(String[] args) {
-        try {
-            for (String s : args) {
-                String[] split = s.split("=");
-                switch (split[0].trim()) {
+        for (int i = 0; i < args.length; i++) {
+            Command c = commands.get(args[i].split("=")[0]);
 
-                case "config-path" -> {
-                    configPath = split[1];
-                }
-
-                case "noui" -> {
-                    ui = false;
-                }
-
-                case "help" -> {
-                    help();
-                    return;
-                }
-
-                case "get_inbox" -> {
-                }
-
-                default -> {
-                    System.err.println("unknown argument: " + s);
-                    System.out.println("To get an overview of arguments run \"help\"");
-                }
-                }
+            if (c.isLaunchAfterProtokols()) {
+                i = c.saveArgs(i, args);
+                postProtokolCommands.add(c);
+            } else {
+                System.out.println(c.run(args));
             }
-        } catch (IndexOutOfBoundsException ioobe) {
-            System.err.println("Invalid arguments: " + ioobe.getMessage());
         }
     }
 
-    public static void help() {
-        System.out.println("""
-            To send an E-Mail:
-            use 'send'
-            and specify: 'sender="" reciever="" subject="" message="" and optionally attachment={"", ""}'
+    private static void runPostArgs() {
+        for (Command c : postProtokolCommands) {
+            System.out.println(c.run());
+        }
+    }
 
-            To run the programm without ui:
-            use 'noui'
+    private static void initCommands() {
+        commands.put("noui", new Command().addRunner("noui", new Runner<String>() {
+            @Override
+            public String run(String s) {
+                Main.ui = false;
+                return "running headless";
+            }
 
-            To check your retrieve your E-Mails;
-            use 'get_inbox=<Mail>'
-            """);
+            @Override
+            public String parse(String s) {
+                return null;
+            }
+
+            @Override
+            public String explanation() {
+                return """
+                noui
+                runs termail headless
+                """;
+            }
+        }));
+
+
+        commands.put("help", new Command().addRunner("help", new Runner<String>() {
+            @Override
+            public String run(String s) {
+                StringJoiner reply = new StringJoiner("\n===================================================================================================================================================================\n\n");
+                for(Command c : Main.commands.values()) {
+                    reply.add(c.getExplanations());
+                }
+                return reply.toString();
+            }
+
+            @Override
+            public String parse(String s) {
+                return null;
+            }
+
+            @Override
+            public String explanation() {
+                return """
+                help
+                a hopefully helpfull explanation for the commands of termail
+                """;
+            }
+        }));
+
+
+        commands.put("config-path", new Command().addRunner("config-path", new Runner<Path>() {
+            @Override
+            public String run(Path path) {
+                Main.configPath = path;
+                return "config at: " + path.toString();
+            }
+
+            @Override
+            public Path parse(String s) {
+                return Path.of(s.split("=")[1]);
+            }
+
+            @Override
+            public String explanation() {
+                return """
+                config-path=your/path/to/your/config.lua
+                sets the config path so if you know what you are doing you can put your config anywhere and have the programm work
+                """;
+            }
+        }));
+
+
+        commands.put("send", new Command());
     }
 }
