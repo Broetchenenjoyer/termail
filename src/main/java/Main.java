@@ -54,6 +54,12 @@ public class Main {
         for (int i = 0; i < args.length; i++) {
             Command c = commands.get(args[i].split("=")[0]);
 
+            if(c == null) {
+                System.err.println("Unknown argument: " + args[i]);
+                System.err.println("Use \"help\" to get an overview of commands");
+                continue;
+            }
+
             if (c.isLaunchAfterProtokols()) {
                 i = c.saveArgs(i, args);
                 postProtokolCommands.add(c);
@@ -74,6 +80,7 @@ public class Main {
             @Override
             public String run(String s) {
                 StringJoiner reply = new StringJoiner("\n===================================================================================================================================================================\n\n");
+                Main.ui = false;
                 for (Command c : Main.commands.values()) {
                     reply.add(c.getExplanations());
                 }
