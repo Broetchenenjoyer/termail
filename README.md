@@ -13,17 +13,20 @@ You can automatically flag specific E-Mail-Addresses and specific domains as spa
 Now you can decide what to do with Spam, as default it will just be hidden from you, but you can also automatically delete or move it to different directory.
 
 To install:
-
-    Currently there are 2 scripts to install termail with environment-variables and the default path to the configurations.
-    If you want to do it manually go to releases, grab the newest .jar and do what you want.
+   Currently there are 2 scripts to install termail with environment-variables and the default path to the configurations.
+   Just go to the command for you OS and run it.
+   If you want to do it manually go to releases, grab the newest .jar and do what ever you want.
 
 Linux install:
 
+    curl -fsSLO https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/termail-update.sh
     chmod +x install.sh
     ./install.sh
 
 Windows install:
+You will have to restart your shell, to use the environment-variable
 
+    irm https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/termail-update.ps1 -OutFile termail-update.ps1
     Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
     .\termail-update.ps1
 
