@@ -35,7 +35,7 @@ public class Config {
     public Config(String path) throws IOException {
         config = new File(path);
 
-        if (!config.exists()) {
+        if (!config.exists() || Files.size(config.toPath()) < 1) {
             generateConfig(config.toPath());
         }
 
@@ -231,8 +231,7 @@ public class Config {
 
 
     public void generateConfig(Path path) throws IOException {
-        Files.createDirectory(path.getParent());
-        Files.createFile(path);
+        Files.createDirectories(path.toAbsolutePath().getParent());
         Files.writeString(path, """
                 -- this is an automatically generated config, this config will generate, if you run termail without config.
                 -- to be able to use termail you will have to specify atleast one E-Mail and the correspondig password, otherwise it cant do its job and throw an Exception, and I am to lazy to add login.

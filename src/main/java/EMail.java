@@ -139,4 +139,9 @@ public class EMail {
         Matcher m = UID_PATTERN.matcher(s);
         return m.find() ? Long.parseLong(m.group(1)) : -1;
     }
+
+    @Override
+    public String toString() {
+        return "UID: " + this.UID + "\nSender: " + this.SENDER + "\nDate: " + this.DATE + "\nSubject: " + this.SUBJECT + "\nBody: " + this.getMailBodyFormated();
+    }
 }

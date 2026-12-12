@@ -64,6 +64,31 @@ public class Main {
     }
 
     private static void initCommands() {
+        commands.put("help", new Command().addRunner("help", new Runner<String>() {
+            @Override
+            public String run(String s) {
+                StringJoiner reply = new StringJoiner("\n===================================================================================================================================================================\n\n");
+                for (Command c : Main.commands.values()) {
+                    reply.add(c.getExplanations());
+                }
+                return reply.toString();
+            }
+
+            @Override
+            public String parse(String s) {
+                return null;
+            }
+
+            @Override
+            public String explanation() {
+                return """
+                help
+                a hopefully helpfull explanation for the commands of termail
+                """;
+            }
+        }));
+
+
         commands.put("noui", new Command().addRunner("noui", new Runner<String>() {
             @Override
             public String run(String s) {
@@ -81,31 +106,6 @@ public class Main {
                 return """
                 noui
                 runs termail headless
-                """;
-            }
-        }));
-
-
-        commands.put("help", new Command().addRunner("help", new Runner<String>() {
-            @Override
-            public String run(String s) {
-                StringJoiner reply = new StringJoiner("\n===================================================================================================================================================================\n\n");
-                for(Command c : Main.commands.values()) {
-                    reply.add(c.getExplanations());
-                }
-                return reply.toString();
-            }
-
-            @Override
-            public String parse(String s) {
-                return null;
-            }
-
-            @Override
-            public String explanation() {
-                return """
-                help
-                a hopefully helpfull explanation for the commands of termail
                 """;
             }
         }));
@@ -133,6 +133,35 @@ public class Main {
         }));
 
 
-        commands.put("send", new Command());
+        commands.put("read", new Command().launchAfterProtokols(true).addRunner("read", new Runner<String>() {
+            @Override
+            public String run(String mail) {
+                StringJoiner reply = new StringJoiner("");
+                try {
+                    for (EMail m : cfg.getIMAP(mail).getMails("INBOX", 0, 15)) {
+                        reply.add(m.toString());
+                    }
+                } catch (IOException e) {
+                    return "Could not retrieve mail from: " + mail;
+                }
+                return reply.toString();
+            }
+
+            @Override
+            public String parse(String s) {
+                return s.split("=")[1];
+            }
+
+            @Override
+            public String explanation() {
+                return """
+                read=your@mail.com
+                sets the mail you want to retrieve the inbox from
+                """;
+            }
+        }));
+
+
+        commands.put("send", new Command().launchAfterProtokols(true));
     }
 }
