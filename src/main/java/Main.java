@@ -12,6 +12,7 @@ public class Main {
     private static List<Command> postProtokolCommands = new ArrayList<>();
 
     private static boolean ui = true;
+    private static boolean development = false;
     private static Path configPath = null;
 
     public static void main(String[] args) {
@@ -21,7 +22,7 @@ public class Main {
 
             try {
                 cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath.toString());
-            } catch(RuntimeException e) {
+            } catch (RuntimeException e) {
                 System.out.println(e.getMessage());
                 return;
             }
@@ -43,20 +44,23 @@ public class Main {
             cfg.logoutAll();
 
         } catch (Exception e) {
-            System.err.println("Idk what happend. I am sowy: " + e.getMessage());
-            e.printStackTrace();
+            System.err.println("Something unexpected happened: " + e.getMessage());
+            if (development) {
+                e.printStackTrace();
+            }
         }
     }
 
 
 
     private static void runArgs(String[] args) {
+        boolean unknown = false;
         for (int i = 0; i < args.length; i++) {
             Command c = commands.get(args[i].split("=")[0]);
 
-            if(c == null) {
+            if (c == null) {
+                unknown = true;
                 System.err.println("Unknown argument: " + args[i]);
-                System.err.println("Use \"help\" to get an overview of commands");
                 continue;
             }
 
@@ -66,6 +70,9 @@ public class Main {
             } else {
                 System.out.println(c.run(args));
             }
+        }
+        if (unknown) {
+            System.err.println("Use \"help\" to get an overview of commands");
         }
     }
 
@@ -97,6 +104,28 @@ public class Main {
                 return """
                 help
                 a hopefully helpfull explanation for the commands of termail
+                """;
+            }
+        }));
+
+
+        commands.put("dev", new Command().addRunner("dev", new Runner<String>() {
+            @Override 
+            public String run(String s){
+                development = true;
+                return "running in development mode";
+            }
+
+            @Override 
+            public String parse(String s){
+                return s;
+            }
+
+            @Override 
+            public String explanation() {
+                return """
+                dev
+                runs termail in development mode
                 """;
             }
         }));
