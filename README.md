@@ -12,8 +12,23 @@ I added a spamfilter to the app itself, because it seems easier to configure one
 You can automatically flag specific E-Mail-Addresses and specific domains as spam. Furthermore you can specify regex for the subject line f.e. "(i?)Black Week", so every mail with Black Week in the subject line will be flagged as Spam.
 Now you can decide what to do with Spam, as default it will just be hidden from you, but you can also automatically delete or move it to different directory.
 
-Install you can take a .jar from the releases and do whatever you want, or use the install.sh
-The install.sh downloads the latest .jar from releases, adds "termail" as a starter keyword to your path and creates a launcher-entry(termail.desktop)
+To install:
+
+    Currently there are 2 scripts to install termail with environment-variables and the default path to the configurations.
+    If you want to do it manually go to releases, grab the newest .jar and do what you want.
+
+Linux install:
+
+    chmod +x install.sh
+    ./install.sh
+
+Windows install:
+
+    Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+    .\termail-update.ps1
+
 
 command stuff:
-idk, I need to redo this stuff rn just use termail or the command for the .jar with help
+I am too lazy to put the explanations here and keep it up to date so just copy and use the command.
+
+    termail help
