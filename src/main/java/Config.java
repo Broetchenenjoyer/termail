@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 import java.util.regex.Pattern;
 import org.luaj.vm2.*;
 import org.luaj.vm2.lib.jse.*;
@@ -37,6 +38,7 @@ public class Config {
 
         if (!config.exists() || Files.size(config.toPath()) < 1) {
             generateConfig(config.toPath());
+            throw new RuntimeException("Your .lua config was just generated at: " + path + "\nSince there are no ways to access any of your E-Mails the programm ends here.\nTo use the programm go to the config and define the Mails and corresponding servers");
         }
 
         globals.loadfile(config.getPath()).call();
@@ -46,9 +48,14 @@ public class Config {
         if (mails.istable()) {
             for (int i = 1; i <= mails.length(); i++) {
                 LuaValue login = mails.get(i);
-                Credentials credential = new Credentials(login.get("mail").tojstring(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"));
-                credentials.put(login.get("mail").tojstring(), credential);
+                Credentials c = new Credentials(login.get("mail").tojstring(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"));
+                if (!c.isBlank()) {
+                    credentials.put(login.get("mail").tojstring(), c);
+                }
             }
+        }
+        if (credentials.isEmpty()) {
+            throw new RuntimeException("No E-Mails defined. Go to \"" + path + "\" and define the mails and their servers!");
         }
 
         LuaValue servers = cfg.get("servers");
@@ -57,8 +64,26 @@ public class Config {
                 LuaValue server = servers.get(i);
                 LuaValue smtp = server.get("smtp");
                 LuaValue imap = server.get("imap");
-                mailServers.put(server.get("mail_domain").tojstring(), new MailServer(smtp.get("adr").tojstring(), smtp.get("port").toint(), imap.get("adr").tojstring(), imap.get("port").toint()));
+                MailServer mServer = new MailServer(smtp.get("adr").tojstring(), smtp.get("port").toint(), imap.get("adr").tojstring(), imap.get("port").toint());
+                if (!mServer.isBlank()) {
+                    mailServers.put(server.get("mail_domain").tojstring(), mServer);
+                }
             }
+        }
+        if (mailServers.isEmpty()) {
+            throw new RuntimeException("No mail-server defined. Go to \"" + path + "\" and define the mail-servers");
+        }
+
+        boolean mailMissMatch = false;
+        StringJoiner faults = new StringJoiner("\n");
+        for (Credentials c : credentials.values()) {
+            if (mailServers.get(TLS.getDomain(c.MAIL)) == null) {
+                faults.add("No matching mail-servers found for :\"" + c.MAIL + "\"");
+                mailMissMatch = true;
+            }
+        }
+        if (mailMissMatch) {
+            throw new RuntimeException(faults.toString());
         }
 
         LuaValue spamfilter = cfg.get("spamfilter");
@@ -236,7 +261,7 @@ public class Config {
                 -- this is an automatically generated config, this config will generate, if you run termail without config.
                 -- to be able to use termail you will have to specify atleast one E-Mail and the correspondig password, otherwise it cant do its job and throw an Exception, and I am to lazy to add login.
 
-                                config = {
+                config = {
                     mails = {
                         -- you can set your E-Mails and corresponding passwords directly, write a function, or do what ever to retieve them.
                         -- if you want to be save retrieve them from a passwordmanager and dont put them here in PLAIN TEXT!!!

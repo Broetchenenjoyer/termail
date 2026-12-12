@@ -7,4 +7,8 @@ public class MailServer {
         this.SMTP = smtp;
         this.SMTPPORT = smtpport;
     }
+
+    public boolean isBlank() {
+        return IMAP.isBlank() || SMTP.isBlank();
+    }
 }

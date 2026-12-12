@@ -1,6 +1,15 @@
 #!/bin/sh
 # termail-update.sh: lädt das neueste Release von Termail und installiert/aktualisiert es
+# Aufruf: ./termail-update.sh [-f|--force|--reinstall]   (.jar neu installieren, auch wenn aktuell)
 set -eu
+
+FORCE=0
+for arg in "$@"; do
+    case "$arg" in
+        -f|--force|--reinstall) FORCE=1 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
 
 REPO="Broetchenenjoyer/termail"
 APP="termail"
@@ -19,8 +28,8 @@ URL=$(printf '%s' "$JSON" | grep '"browser_download_url"' | grep -m1 '\.jar"' | 
 [ -n "$URL" ] || { echo "No .jar-Asset in release $TAG." >&2; exit 1; }
 
 # Update?
-if [ -f "$SHARE/VERSION" ] && [ "$(cat "$SHARE/VERSION")" = "$TAG" ]; then
-    echo "allready up to date ($TAG)."
+if [ "$FORCE" -eq 0 ] && [ -f "$SHARE/VERSION" ] && [ -f "$SHARE/$APP.jar" ] && [ "$(cat "$SHARE/VERSION")" = "$TAG" ]; then
+    echo "already up to date ($TAG). Use --force to reinstall."
     exit 0
 fi
 

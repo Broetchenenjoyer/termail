@@ -1,4 +1,10 @@
 # termail-update.ps1: lädt das neueste Release von Termail und installiert/aktualisiert es
+# Aufruf: .\termail-update.ps1 [-Force]   (-Force / -Reinstall: .jar neu installieren, auch wenn aktuell)
+param(
+    [Alias('Reinstall')]
+    [switch]$Force
+)
+
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -23,8 +29,8 @@ if (-not $url) { Write-Error "No .jar asset in release $tag."; exit 1 }
 # Update?
 $verFile = Join-Path $Share 'VERSION'
 $jar     = Join-Path $Share "$App.jar"
-if ((Test-Path $verFile) -and (Test-Path $jar) -and ((Get-Content $verFile -Raw).Trim() -eq $tag)) {
-    Write-Host "already up to date ($tag)."
+if (-not $Force -and (Test-Path $verFile) -and (Test-Path $jar) -and ((Get-Content $verFile -Raw).Trim() -eq $tag)) {
+    Write-Host "already up to date ($tag). Use -Force to reinstall."
     exit 0
 }
 

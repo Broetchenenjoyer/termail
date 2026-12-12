@@ -19,7 +19,13 @@ public class Main {
         try {
             runArgs(args);
 
-            cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath.toString());
+            try {
+                cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath.toString());
+            } catch(RuntimeException e) {
+                System.out.println(e.getMessage());
+                return;
+            }
+
             cfg.loginAll();
             smtp = new SMTP(cfg);
 
