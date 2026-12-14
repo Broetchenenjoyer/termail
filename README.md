@@ -19,14 +19,14 @@ To install:
 
 Linux install:
 
-    curl -fsSLO https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/termail-update.sh
+    curl -fsSLO https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/install.sh
     chmod +x install.sh
     ./install.sh
 
 Windows install:
 You will have to restart your shell, to use the environment-variable
 
-    irm https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/termail-update.ps1 -OutFile termail-update.ps1
+    irm https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/install.ps1 -OutFile termail-update.ps1
     Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
     .\termail-update.ps1
 
