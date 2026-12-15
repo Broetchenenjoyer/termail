@@ -6,12 +6,24 @@ public class Command {
     private final HashMap<String, Runner<?>> runners = new HashMap<>();
     private final HashMap<String, String> values = new HashMap<>();
     private Finisher finish = null;
+    private Runner<?> starter = null;
 
     private boolean launchAfterProtokols = false;
 
 
     public Command addRunner(String name, Runner<?> r) {
         this.runners.put(name, r);
+        return this;
+    }
+
+
+
+    public Command addRunner(String name, Runner<?> r, boolean starter) {
+        if (starter && this.starter == null) {
+            this.starter = r;
+        } else {
+            this.runners.put(name, r);
+        }
         return this;
     }
 
@@ -33,9 +45,9 @@ public class Command {
 
     private int getKeyCount(String key) {
         int result = 0;
-        for(String s : values.keySet()){
-            if(s.startsWith(key) && Character.isDigit(s.charAt(key.length()))) {
-                result ++;
+        for (String s : values.keySet()) {
+            if (s.startsWith(key) && Character.isDigit(s.charAt(key.length()))) {
+                result++;
             }
         }
         return result;
@@ -44,8 +56,8 @@ public class Command {
 
 
     private String resolveKey(String key) {
-        for(String s : runners.keySet()) {
-            if(key.contains(s)) {
+        for (String s : runners.keySet()) {
+            if (key.contains(s)) {
                 return s;
             }
         }
@@ -91,7 +103,7 @@ public class Command {
         for (var set : values.entrySet()) {
             reply.add(runners.get(resolveKey(set.getKey())).execute(set.getValue()));
         }
-        if(finish != null) {
+        if (finish != null) {
             reply.add(finish.finish());
         }
         return reply.toString();
@@ -113,7 +125,10 @@ public class Command {
 
     public String getExplanations() {
         StringJoiner result = new StringJoiner("\n");
-        for(Runner<?> r : runners.values()) {
+        if(starter != null) {
+            result.add("Starter:\n" + starter.explanation());
+        }
+        for (Runner<?> r : runners.values()) {
             result.add(r.explanation());
         }
         return result.toString();

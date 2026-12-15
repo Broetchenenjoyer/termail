@@ -226,7 +226,7 @@ public class Main {
                 The specified E-Mail needs to be in your config.lua!!!
                 """;
             }
-        }).addRunner("reciever", new Runner<String>() {
+        }, true).addRunner("reciever", new Runner<String>() {
                 @Override 
                 public String run(String s) {
                     if(s == null) {
