@@ -221,7 +221,7 @@ public class Main {
             @Override
             public String explanation() {
                 return """
-                send=your@email.com
+                sender=your@email.com
                 Specify the E-Mail you want the mail to be sent from.
                 The specified E-Mail needs to be in your config.lua!!!
                 """;
