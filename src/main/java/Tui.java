@@ -1,5 +1,4 @@
 import com.googlecode.lanterna.TerminalSize;
-import com.googlecode.lanterna.TerminalTextUtils;
 import com.googlecode.lanterna.TextColor;
 import com.googlecode.lanterna.graphics.SimpleTheme;
 import com.googlecode.lanterna.gui2.*;
@@ -19,14 +18,12 @@ public class Tui extends WindowListenerAdapter {
     private MailList list;
     private TextBox detail;
     private final Config cfg;
-    private final SMTP smtp;
 
     private boolean inTextBox = false;
     private String mailBody = "";
 
-    public Tui(Config cfg, SMTP smtp) throws Exception {
+    public Tui(Config cfg) throws Exception {
         this.cfg = cfg;
-        this.smtp = smtp;
 
         // needed so the terminals colors and so on can be used
         theme = SimpleTheme.makeTheme(false, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT, TextColor.ANSI.DEFAULT, TextColor.ANSI.BLACK, TextColor.ANSI.WHITE, TextColor.ANSI.DEFAULT);
@@ -192,7 +189,7 @@ public class Tui extends WindowListenerAdapter {
 
     private void readMail(EMail m) {
         inTextBox = true;
-        mailBody = m.getMailBodyFormated();
+        mailBody = m.getMailBody();
         wrapText(mailBody);
         detail.setEnabled(inTextBox);
         detail.takeFocus();
@@ -204,8 +201,8 @@ public class Tui extends WindowListenerAdapter {
     private void deleteMail(EMail m) {
         try {
             IMAP imap = cfg.getIMAP(accounts.getSelectedItem());
-            imap.select(m.DIR); // UIDs gelten nur im selektierten Ordner
-            imap.delete(m.UID);
+            imap.select(m.getDirectory());
+            imap.delete(m.getUid());
             list.remove(m);
             detail.setText("");
             mailBody = "";

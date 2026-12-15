@@ -5,6 +5,7 @@ import java.util.StringJoiner;
 public class Command {
     private final HashMap<String, Runner<?>> runners = new HashMap<>();
     private final HashMap<String, String> values = new HashMap<>();
+    private Finisher finish = null;
 
     private boolean launchAfterProtokols = false;
 
@@ -16,9 +17,39 @@ public class Command {
 
 
 
+    public Command addFinish(Finisher f) {
+        finish = f;
+        return this;
+    }
+
+
+
     public Command launchAfterProtokols(boolean b) {
         this.launchAfterProtokols = b;
         return this;
+    }
+
+
+
+    private int getKeyCount(String key) {
+        int result = 0;
+        for(String s : values.keySet()){
+            if(s.startsWith(key) && Character.isDigit(s.charAt(key.length()))) {
+                result ++;
+            }
+        }
+        return result;
+    }
+
+
+
+    private String resolveKey(String key) {
+        for(String s : runners.keySet()) {
+            if(key.contains(s)) {
+                return s;
+            }
+        }
+        return null;
     }
 
 
@@ -41,7 +72,7 @@ public class Command {
 
             for (String key : runners.keySet()) {
                 if (args[i].split("=")[0].equals(key)) {
-                    values.put(key, args[i]);
+                    values.put(key + getKeyCount(key), args[i]);
                     result = i;
                 }
             }
@@ -58,20 +89,10 @@ public class Command {
     public String run() {
         StringJoiner reply = new StringJoiner("\n");
         for (var set : values.entrySet()) {
-            reply.add(runners.get(set.getKey()).execute(set.getValue()));
+            reply.add(runners.get(resolveKey(set.getKey())).execute(set.getValue()));
         }
-        return reply.toString();
-    }
-
-
-
-    public String run(String[] args) {
-        StringJoiner reply = new StringJoiner("\n");
-        for (String arg : args) {
-            Runner<?> r;
-            if ((r = runners.get(arg.split("=")[0])) != null) {
-                reply.add(r.execute(arg));
-            }
+        if(finish != null) {
+            reply.add(finish.finish());
         }
         return reply.toString();
     }

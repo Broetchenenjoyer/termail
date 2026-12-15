@@ -5,6 +5,10 @@ import java.util.regex.*;
 
 public class MimeParser {
 
+    private static final Pattern HTML_TAG = Pattern.compile("(?i)</?(html|head|body|div|p|br|table|tr|td|span|a|img|h[1-6]|ul|ol|li|font|style|b|i|strong|em)\\b[^>]*>");
+
+
+
     /**
      * Liefert HTML, falls vorhanden, sonst Plaintext.
      */
@@ -25,7 +29,29 @@ public class MimeParser {
                 return out[1];
             return out[0] != null ? htmlToText(out[0]) : "";
         }
-        return out[0] != null ? out[0] : out[1] != null ? out[1] : "";
+        return out[0] != null ? out[0] : out[1] != null ? out[1]
+                                                        : "";
+    }
+
+
+
+    /**
+     * Rät den Content-Type anhand des (bereits dekodierten) Bodys.
+     * Liefert "text/html" oder "text/plain".
+     */
+    public static String sniffType(String body) {
+        if (body == null || body.isBlank())
+            return "text/plain";
+        String s = body.stripLeading();
+
+        if (s.regionMatches(true, 0, "<!doctype html", 0, 14) || s.regionMatches(true, 0, "<html", 0, 5))
+            return "text/html";
+
+        Matcher m = HTML_TAG.matcher(s);
+        int n = 0;
+        while (m.find() && ++n < 2) {
+        }
+        return n >= 2 ? "text/html" : "text/plain";
     }
 
 
@@ -54,11 +80,9 @@ public class MimeParser {
         String body = i < 0 ? "" : raw.substring(i + 4);
 
         String ct = header(head, "Content-Type");
-        if (ct == null)
-            ct = "text/plain";
-        String type = ct.split(";")[0].trim().toLowerCase();
+        String type = ct == null ? null : ct.split(";")[0].trim().toLowerCase();
 
-        if (type.startsWith("multipart/")) {
+        if (type != null && type.startsWith("multipart/")) {
             String b = param(ct, "boundary");
             if (b == null)
                 return;
@@ -76,29 +100,39 @@ public class MimeParser {
         if (disp != null && disp.toLowerCase().startsWith("attachment"))
             return;
 
-        boolean html = type.equals("text/html");
-        if (!html && !type.equals("text/plain"))
+        // Deklarierter Typ, der weder html noch plain ist: überspringen
+        if (type != null && !type.equals("text/html") && !type.equals("text/plain"))
             return;
-        if (out[html ? 0 : 1] != null)
-            return; // erste Fassung gewinnt
 
         String cte = header(head, "Content-Transfer-Encoding");
         byte[] data = body.getBytes(StandardCharsets.ISO_8859_1);
         if (cte != null) {
-            switch (cte.trim().toLowerCase()) {
-            case "base64" -> data = Base64.getMimeDecoder().decode(data);
-            case "quoted-printable" -> data = qp(data);
+            try {
+                switch (cte.trim().toLowerCase()) {
+                case "base64" -> data = Base64.getMimeDecoder().decode(data);
+                case "quoted-printable" -> data = qp(data);
+                }
+            } catch (IllegalArgumentException ignored) {
             }
         }
 
         Charset cs = StandardCharsets.UTF_8;
-        String cset = param(ct, "charset");
+        String cset = ct == null ? null : param(ct, "charset");
         try {
             if (cset != null)
                 cs = Charset.forName(cset);
         } catch (Exception ignored) {
         }
-        out[html ? 0 : 1] = new String(data, cs);
+        String text = new String(data, cs);
+
+        // Header fehlt: Typ aus dem dekodierten Body raten
+        if (type == null)
+            type = sniffType(text);
+
+        boolean html = type.equals("text/html");
+        if (out[html ? 0 : 1] != null)
+            return; // erste Fassung gewinnt
+        out[html ? 0 : 1] = text;
     }
 
 

@@ -42,8 +42,8 @@ public class IMAP extends TLS {
 
         int count = select(serverDir);
         if (from < count) {
-            for (EMail m : EMail.parse(serverDir, fetchHeaders(count - from, Math.max(1, count - to)), cfg, this)) {
-                if (!m.isSpam()) {
+            for (EMail m : EMail.parse(serverDir, fetchHeaders(count - from, Math.max(1, count - to)), this)) {
+                if (!cfg.isSpamMail(m)) {
                     mails.add(m);
                     continue;
                 }
@@ -83,7 +83,7 @@ public class IMAP extends TLS {
 
     public void deleteMails(List<EMail> mails) throws IOException {
         for (EMail m : mails) {
-            delete(m.UID);
+            delete(m.getUid());
         }
     }
 
@@ -92,11 +92,12 @@ public class IMAP extends TLS {
     public void moveMails(List<EMail> mails, String target) throws IOException {
         if (mails.isEmpty())
             return;
-        String set = mails.stream().map(m -> String.valueOf(m.UID)).collect(Collectors.joining(","));
+        String set = mails.stream().map(m -> String.valueOf(m.getUid())).collect(Collectors.joining(","));
         command("UID COPY " + set + " " + quote(target));
         command("UID STORE " + set + " +FLAGS (\\Deleted)");
         command("UID EXPUNGE " + set);
     }
+
 
 
     public String fetchText(long uid) throws IOException {

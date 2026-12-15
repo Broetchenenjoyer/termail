@@ -9,7 +9,9 @@ public class Main {
     private static SMTP smtp;
     private static Config cfg;
     private static HashMap<String, Command> commands = new HashMap<>();
+    private static List<Command> preProtokolCommands = new ArrayList<>();
     private static List<Command> postProtokolCommands = new ArrayList<>();
+    private static EMail builder = new EMail();
 
     private static boolean ui = true;
     private static boolean development = false;
@@ -18,7 +20,8 @@ public class Main {
     public static void main(String[] args) {
         initCommands();
         try {
-            runArgs(args);
+            computeArgs(args);
+            runPreArgs();
 
             try {
                 cfg = new Config(configPath == null ? System.getProperty("user.home") + "/.config/termail/config.lua" : configPath.toString());
@@ -35,10 +38,11 @@ public class Main {
             // Commands are no longer needed for anything so this hopefully clears a bit of Memory o_o
             commands = null;
             postProtokolCommands = null;
+            preProtokolCommands = null;
             args = null;
 
             if (ui) {
-                new Tui(cfg, smtp);
+                new Tui(cfg);
             }
 
             cfg.logoutAll();
@@ -53,7 +57,7 @@ public class Main {
 
 
 
-    private static void runArgs(String[] args) {
+    private static void computeArgs(String[] args) {
         boolean unknown = false;
         for (int i = 0; i < args.length; i++) {
             Command c = commands.get(args[i].split("=")[0]);
@@ -64,11 +68,12 @@ public class Main {
                 continue;
             }
 
-            if (c.isLaunchAfterProtokols()) {
-                i = c.saveArgs(i, args);
+            i = c.saveArgs(i, args);
+
+            if(c.isLaunchAfterProtokols()) {
                 postProtokolCommands.add(c);
             } else {
-                System.out.println(c.run(args));
+                preProtokolCommands.add(c);
             }
         }
         if (unknown) {
@@ -76,11 +81,23 @@ public class Main {
         }
     }
 
+
+
+    private static void runPreArgs() {
+        for (Command c : preProtokolCommands) {
+                System.out.println(c.run());
+        }
+    }
+
+
+
     private static void runPostArgs() {
         for (Command c : postProtokolCommands) {
             System.out.println(c.run());
         }
     }
+
+
 
     private static void initCommands() {
         commands.put("help", new Command().addRunner("help", new Runner<String>() {
@@ -95,11 +112,6 @@ public class Main {
             }
 
             @Override
-            public String parse(String s) {
-                return null;
-            }
-
-            @Override
             public String explanation() {
                 return """
                 help
@@ -110,18 +122,13 @@ public class Main {
 
 
         commands.put("dev", new Command().addRunner("dev", new Runner<String>() {
-            @Override 
-            public String run(String s){
+            @Override
+            public String run(String s) {
                 development = true;
                 return "running in development mode";
             }
 
-            @Override 
-            public String parse(String s){
-                return s;
-            }
-
-            @Override 
+            @Override
             public String explanation() {
                 return """
                 dev
@@ -139,11 +146,6 @@ public class Main {
             }
 
             @Override
-            public String parse(String s) {
-                return null;
-            }
-
-            @Override
             public String explanation() {
                 return """
                 noui
@@ -156,13 +158,20 @@ public class Main {
         commands.put("config-path", new Command().addRunner("config-path", new Runner<Path>() {
             @Override
             public String run(Path path) {
+                if (path == null) {
+                    return "can't resolve path";
+                }
                 Main.configPath = path;
                 return "config at: " + path.toString();
             }
 
             @Override
             public Path parse(String s) {
-                return Path.of(s.split("=")[1]);
+                try {
+                    return Path.of(s.split("=")[1]);
+                } catch (IndexOutOfBoundsException e) {
+                    return null;
+                }
             }
 
             @Override
@@ -190,11 +199,6 @@ public class Main {
             }
 
             @Override
-            public String parse(String s) {
-                return s.split("=")[1];
-            }
-
-            @Override
             public String explanation() {
                 return """
                 read=your@mail.com
@@ -204,6 +208,113 @@ public class Main {
         }));
 
 
-        commands.put("send", new Command().launchAfterProtokols(true));
+        commands.put("sender", new Command().launchAfterProtokols(true).addRunner("sender", new Runner<String>() {
+            @Override
+            public String run(String s) {
+                if (s == null) {
+                    return "no E-Mail specified to send from";
+                }
+                builder.setSender(s);
+                return "Sender set to: " + s;
+            }
+
+            @Override
+            public String explanation() {
+                return """
+                send=your@email.com
+                Specify the E-Mail you want the mail to be sent from.
+                The specified E-Mail needs to be in your config.lua!!!
+                """;
+            }
+        }).addRunner("reciever", new Runner<String>() {
+                @Override 
+                public String run(String s) {
+                    if(s == null) {
+                        return "no reciever specified";
+                    }
+                    builder.setReciever(s);
+                    return "reciever set to: " + s;
+                }
+
+                @Override 
+                public String explanation() {
+                    return """
+                    reciever=reciever@email.com
+                    Specify the E-Mail you want your mail to be sent to.
+                    """;
+                }
+        }).addRunner("subject", new Runner<String>() {
+                @Override 
+                public String run(String s) {
+                    if(s == null) {
+                        return "no subject specified";
+                    }
+                    builder.setSubject(s);
+                    return "subject set to: " + s;
+                }
+
+                @Override 
+                public String explanation() {
+                    return """
+                    subject="your subject"
+                    Specify the subject of the mail.
+                    """;
+                }
+        }).addRunner("body", new Runner<String>() {
+                @Override 
+                public String run(String s) {
+                    if(s == null) {
+                        return "body not specified";
+                    }
+                    builder.setBody(s);
+                    return "body set";
+                }
+
+                @Override 
+                public String explanation() {
+                    return """
+                    body="your mail-body"
+                    specify your mails body
+                    """;
+                }
+            }).addRunner("attachment", new Runner<Path>() {
+                @Override 
+                public String run(Path path) {
+                    if(path == null) {
+                        return "No valid path found, attachment not added to mail";
+                    }
+                    builder.addAttachments(path);
+                    return "attachment added: " + path.toString();
+                }
+
+                @Override 
+                public Path parse(String s) {
+                    try {
+                        return Path.of(s.split("=")[1]);
+                    } catch (IndexOutOfBoundsException e) {
+                        return null;
+                    }
+                }
+
+                @Override 
+                public String explanation() {
+                    return """
+                    attachment="path/to/your/file"
+                    Specify the path for the file you wish to attach to your mail.
+                    You can have multiple attachment statements to add multiple files.
+                    """;
+                }
+            }).addFinish(() -> {
+                if(!builder.isSendable()){
+                    return "insufficient specification to send mail";
+                }
+                try {
+                    smtp.sendMail(builder);
+                    builder = new EMail();
+                } catch (Exception e) {
+                    return "failed to send E-Mail: " + e.getMessage();
+                }
+                return "E-Mail sent";
+            }));
     }
 }

@@ -1,4 +1,4 @@
-import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -11,71 +11,130 @@ public class EMail {
     private static final Pattern UID_PATTERN = Pattern.compile("\\bUID (\\d+)");
     private static final Pattern TIMEZONE = Pattern.compile("\\s*[+-]\\d{4}\\b.*$");
 
-    public final long UID;
-    public final String SENDER, SUBJECT, DATE, DIR;
+    private long uid;
+    private String sender, reciever, subject, date, dir, body;
+    private List<Path> attachments = new ArrayList<>();
 
-    public final Instant TIMESTAMP;
+    private IMAP imap;
 
-    private final boolean spam;
-
-    private final IMAP imap;
-    private final Config cfg;
-
-    public EMail(String dir, long uid, String sender, String subject, String date, Config cfg, IMAP imap) {
-        this.UID = uid;
-        this.SENDER = sender.substring(Math.max(sender.lastIndexOf('<') + 1, 0), sender.lastIndexOf('>') < 0 ? sender.length() : sender.lastIndexOf('>'));
-        this.SUBJECT = subject;
-        this.DATE = TIMEZONE.matcher(date).replaceFirst("");
-        this.TIMESTAMP = parseDate(date);
-        this.DIR = dir;
-        this.spam = cfg.isSpamDomain(TLS.getDomain(sender)) || cfg.isSpamAddress(sender) || cfg.isSpamSubject(subject);
+    public EMail(String dir, long uid, String sender, String subject, String date, IMAP imap) {
+        this.uid = uid;
+        this.sender = sender.substring(Math.max(sender.lastIndexOf('<') + 1, 0), sender.lastIndexOf('>') < 0 ? sender.length() : sender.lastIndexOf('>'));
+        this.subject = subject;
+        this.date = date;
+        this.dir = dir;
         this.imap = imap;
-        this.cfg = cfg;
+    }
+
+    public EMail(IMAP imap) {
+        this.imap = imap;
     }
 
 
 
-    public boolean isSpam() {
-        return spam;
+    public EMail() {}
+
+
+
+    public EMail addAttachments(Path path) {
+        this.attachments.add(path);
+        return this;
     }
 
 
 
-    public void print() {
-        System.out.println("UID: " + this.UID);
-        System.out.println("Sender: " + this.SENDER);
-        System.out.println("Date: " + this.DATE);
-        System.out.println("Subject: " + this.SUBJECT);
-        System.out.println("Body: " + this.getMailBodyFormated());
+    public EMail setBody(String body) {
+        this.body = body;
+        return this;
+    }
+
+
+
+    public EMail setSubject(String subject) {
+        this.subject = subject;
+        return this;
+    }
+
+
+
+    public EMail setSender(String sender) {
+        this.sender = sender;
+        return this;
+    }
+
+
+
+    public EMail setReciever(String reciever) {
+        this.reciever = reciever;
+        return this;
+    }
+
+
+
+    public long getUid() {
+        return uid;
+    }
+
+
+
+    public boolean isSendable() {
+        return this.sender != null && this.reciever != null && this.subject != null && this.body != null;
+    }
+
+
+
+    public String getDate() {
+        return TIMEZONE.matcher(date).replaceFirst("");
+    }
+
+
+
+    public List<Path> getAttachments() {
+        return attachments;
+    }
+
+
+
+    public String getSender() {
+        return sender;
+    }
+
+
+
+    public String getReciever() {
+        return reciever;
+    }
+
+
+
+    public String getSubject() {
+        return subject;
+    }
+
+
+
+    public String getDirectory() {
+        return dir;
     }
 
 
 
     public String getMailBody() {
-        try {
+        if (body == null) {
             try {
-                imap.select(DIR);
-                return imap.fetchText(UID, !cfg.wantsHTMLMails());
-            } finally {
-                try {
-                } catch (Exception ignored) {
-                }
+                imap.select(dir);
+                body = imap.fetchText(uid);
+            } catch (Exception e) {
+                return "Couldn't retrieve E-Mail-Body: " + e.getMessage();
             }
-        } catch (Exception e) {
-            return "Couldn't retrieve E-Mail-Body: " + e.getMessage();
         }
+        return body;
     }
 
 
 
-    public String getMailBodyFormated() {
-        return getMailBody().replaceAll("(?:\\r?\\n){" + (cfg.getMaxLineBreakCount() + 1) + ",}", "\n".repeat(cfg.getMaxLineBreakCount()));
-    }
-
-
-
-    private static Instant parseDate(String raw) {
-        String s = raw.replaceAll("\\s*\\(.*\\)\\s*$", "").replaceAll("\\s+", " ").trim();
+    public Instant getTimestamp() {
+        String s = date.replaceAll("\\s*\\(.*\\)\\s*$", "").replaceAll("\\s+", " ").trim();
         try {
             return ZonedDateTime.parse(s, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
         } catch (Exception e) {
@@ -89,7 +148,7 @@ public class EMail {
 
 
 
-    public static List<EMail> parse(String dir, List<String> response, Config cfg, IMAP imap) {
+    public static List<EMail> parse(String dir, List<String> response, IMAP imap) {
         List<EMail> result = new ArrayList<>();
 
         for (String element : response) {
@@ -128,7 +187,7 @@ public class EMail {
                     date = value;
             }
 
-            result.add(new EMail(dir, uid, from, subject, date, cfg, imap));
+            result.add(new EMail(dir, uid, from, subject, date, imap));
         }
         return result;
     }
@@ -140,8 +199,10 @@ public class EMail {
         return m.find() ? Long.parseLong(m.group(1)) : -1;
     }
 
+
+
     @Override
     public String toString() {
-        return "UID: " + this.UID + "\nSender: " + this.SENDER + "\nDate: " + this.DATE + "\nSubject: " + this.SUBJECT + "\nBody: " + this.getMailBodyFormated();
+        return "UID: " + this.uid + "\nSender: " + this.sender + "\nDate: " + this.date + "\nSubject: " + this.subject + "\nBody: " + this.getMailBody();
     }
 }

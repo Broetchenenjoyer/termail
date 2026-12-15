@@ -24,7 +24,7 @@ public class MailList extends AbstractInteractableComponent<MailList> {
 
     public MailList(List<EMail> mails, int width) {
         this.mails = new ArrayList<>(mails);
-        this.mails.sort(Comparator.comparing((EMail m) -> m.TIMESTAMP).reversed());
+        this.mails.sort(Comparator.comparing((EMail m) -> m.getTimestamp()).reversed());
         this.width = width;
     }
 
@@ -54,7 +54,7 @@ public class MailList extends AbstractInteractableComponent<MailList> {
 
     public void setMails(List<EMail> mails) {
         this.mails = new ArrayList<>(mails);
-        this.mails.sort(Comparator.comparing((EMail m) -> m.TIMESTAMP).reversed());
+        this.mails.sort(Comparator.comparing((EMail m) -> m.getTimestamp()).reversed());
         this.selected = 0;
         this.scrollTop = 0;
         invalidate();
@@ -81,7 +81,7 @@ public class MailList extends AbstractInteractableComponent<MailList> {
         if (m == null || !(getTextGUI() instanceof WindowBasedTextGUI gui))
             return;
 
-        MessageDialog dialog = new MessageDialogBuilder().setTitle("Delete").setText("Delete this E-Mail?\n\n" + m.SUBJECT).addButton(MessageDialogButton.No).addButton(MessageDialogButton.Yes).build();
+        MessageDialog dialog = new MessageDialogBuilder().setTitle("Delete").setText("Delete this E-Mail?\n\n" + m.getSubject()).addButton(MessageDialogButton.No).addButton(MessageDialogButton.Yes).build();
 
         Panel main = (Panel)dialog.getComponent();
         List<Component> children = main.getChildrenList();
@@ -202,9 +202,9 @@ public class MailList extends AbstractInteractableComponent<MailList> {
 
                     if (sel)
                         g.enableModifiers(SGR.REVERSE);
-                    g.putString(0, y, fit(m.DATE, w));
-                    g.putString(0, y + 1, fit(m.SUBJECT, w));
-                    g.putString(0, y + 2, fit(m.SENDER, w));
+                    g.putString(0, y, fit(m.getDate(), w));
+                    g.putString(0, y + 1, fit(m.getSubject(), w));
+                    g.putString(0, y + 2, fit(m.getSender(), w));
                     if (sel)
                         g.disableModifiers(SGR.REVERSE);
                 }

@@ -1,7 +1,13 @@
 public interface Runner<T> {
     public String run(T value);
 
-    public T parse(String s);
+    public default T parse(String s) {
+        try {
+            return (T) s.split("=")[1];
+        } catch (IndexOutOfBoundsException e) {
+            return null;
+        }
+    }
 
     public String explanation();
 

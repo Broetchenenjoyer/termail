@@ -29,7 +29,6 @@ public class Config {
     private String spamDestination = null;
 
     private boolean linewrap = false;
-    private int maxLinebreakCount = 1;
     private String texteditor = "native";
     private boolean emulateHTMLMails = true;
 
@@ -136,7 +135,6 @@ public class Config {
 
         LuaValue text = cfg.get("text");
         if (text.istable()) {
-            maxLinebreakCount = text.get("max_linebreak_count").optint(1);
             linewrap = text.get("linewrap").optboolean(false);
             emulateHTMLMails = text.get("emulate_html_mails").optboolean(true);
         }
@@ -148,7 +146,7 @@ public class Config {
 
 
 
-    public boolean isSpamSubject(String subject) {
+    private boolean isSpamSubject(String subject) {
         for (Pattern p : spamRegex) {
             if (p.matcher(subject).find()) {
                 return true;
@@ -159,7 +157,7 @@ public class Config {
 
 
 
-    public boolean isSpamDomain(String sender) {
+    private boolean isSpamDomain(String sender) {
         for (String s : spamDomains) {
             if (sender.toLowerCase().contains(s.toLowerCase().strip()) && !s.isBlank())
                 return true;
@@ -169,12 +167,18 @@ public class Config {
 
 
 
-    public boolean isSpamAddress(String sender) {
+    private boolean isSpamAddress(String sender) {
         for (String s : spamMails) {
             if (sender.toLowerCase().contains(s.toLowerCase().strip()) && !s.isBlank())
                 return true;
         }
         return false;
+    }
+
+
+
+    public boolean isSpamMail(EMail mail) {
+        return isSpamDomain(TLS.getDomain(mail.getSender())) || isSpamAddress(mail.getSender()) || isSpamSubject(mail.getSubject());
     }
 
 
@@ -193,12 +197,6 @@ public class Config {
 
     public String[] getEmails() {
         return credentials.keySet().toArray(new String[0]);
-    }
-
-
-
-    public int getMaxLineBreakCount() {
-        return maxLinebreakCount;
     }
 
 
