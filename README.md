@@ -23,8 +23,6 @@ Linux install:
     ./install.sh
 
 Windows install:
-Currently doesn't work!!!
-I will have to redo the entire Tui in a different Library or make my own for this to run on Windows.
 You will have to restart your shell, to use the environment-variable
 
     irm https://raw.githubusercontent.com/Broetchenenjoyer/termail/master/install.ps1 -OutFile termail-update.ps1
