@@ -1,36 +1,45 @@
-# termail-update.ps1: lädt das neueste Release von Termail und installiert/aktualisiert es
-# Aufruf: .\termail-update.ps1 [-Force]   (-Force / -Reinstall: .jar neu installieren, auch wenn aktuell)
-param(
-    [Alias('Reinstall')]
-    [switch]$Force
-)
+# termail-update.ps1: downloads the latest Termail release and installs/updates it
+# Usage: .\termail-update.ps1 [-f|--force|--reinstall]   (reinstall .jar even if up to date)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Fail($msg, $code = 1) {
+    [Console]::Error.WriteLine($msg)
+    exit $code
+}
+
+$Force = $false
+foreach ($arg in $args) {
+    switch -Regex ($arg) {
+        '^(?i:-f|--?force|--?reinstall)$' { $Force = $true }
+        default { Fail "Unknown option: $arg" 2 }
+    }
+}
 
 $Repo   = 'Broetchenenjoyer/termail'
 $App    = 'termail'
 $Share  = Join-Path $env:LOCALAPPDATA $App
 $Bin    = Join-Path $Share 'bin'
-$Config = Join-Path $env:APPDATA "$App\config.lua"   # Default für config-path=
+$Config = Join-Path $env:APPDATA "$App\config.lua"   # default for config-path=
 $Start  = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 
 New-Item -ItemType Directory -Force -Path $Share, $Bin, (Split-Path $Config) | Out-Null
 
-# Neuestes Release abfragen
+# Query latest release
 $rel = Invoke-RestMethod -Headers @{ 'User-Agent' = $App } `
     -Uri "https://api.github.com/repos/$Repo/releases/latest"
 $tag = $rel.tag_name
 $url = ($rel.assets | Where-Object { $_.name -like '*.jar' } | Select-Object -First 1).browser_download_url
 
-if (-not $tag) { Write-Error "Couldn't find a release."; exit 1 }
-if (-not $url) { Write-Error "No .jar asset in release $tag."; exit 1 }
+if (-not $tag) { Fail "Couldn't find a release." }
+if (-not $url) { Fail "No .jar asset in release $tag." }
 
-# Update?
+# Up to date?
 $verFile = Join-Path $Share 'VERSION'
 $jar     = Join-Path $Share "$App.jar"
 if (-not $Force -and (Test-Path $verFile) -and (Test-Path $jar) -and ((Get-Content $verFile -Raw).Trim() -eq $tag)) {
-    Write-Host "already up to date ($tag). Use -Force to reinstall."
+    Write-Host "already up to date ($tag). Use --force to reinstall."
     exit 0
 }
 
@@ -39,29 +48,29 @@ Invoke-WebRequest -Headers @{ 'User-Agent' = $App } -Uri $url -OutFile "$jar.tmp
 Move-Item -Force "$jar.tmp" $jar
 Set-Content -Path $verFile -Value $tag -NoNewline
 
-# Starter (config-path= wird vorangestellt, eigene Angabe danach kann sie überschreiben)
+# Launcher (config-path= is prepended; a user-supplied one after it can override)
 $launcher = @'
 @echo off
 java -jar "%LOCALAPPDATA%\termail\termail.jar" "config-path=%APPDATA%\termail\config.lua" %*
 '@
 Set-Content -Path (Join-Path $Bin "$App.cmd") -Value $launcher -Encoding ASCII
 
-# Bin-Ordner in den User-PATH
+# Add bin folder to user PATH
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $Bin) {
     [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ";$Bin"), 'User')
-    Write-Host "added $Bin to PATH (neues Terminal öffnen)."
+    Write-Host "added $Bin to PATH (open a new terminal)."
 }
 
-# Startmenü-Eintrag (öffnet ein Konsolenfenster)
+# Start menu entry (opens a console window)
 $sc = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $Start 'Termail.lnk'))
 $sc.TargetPath       = Join-Path $Bin "$App.cmd"
 $sc.WorkingDirectory = $env:USERPROFILE
-$sc.Description      = 'Terminal-Mailclient'
+$sc.Description      = 'Terminal mail client'
 $sc.Save()
 
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
-    Write-Warning 'Java nicht im PATH gefunden, Termail braucht eine JRE.'
+    [Console]::Error.WriteLine('Warning: java not found in PATH, Termail needs a JRE.')
 }
 
 Write-Host "ready: $tag"

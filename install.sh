@@ -1,6 +1,6 @@
 #!/bin/sh
-# termail-update.sh: lädt das neueste Release von Termail und installiert/aktualisiert es
-# Aufruf: ./termail-update.sh [-f|--force|--reinstall]   (.jar neu installieren, auch wenn aktuell)
+# termail-update.sh: downloads the latest Termail release and installs/updates it
+# Usage: ./termail-update.sh [-f|--force|--reinstall]   (reinstall .jar even if up to date)
 set -eu
 
 FORCE=0
@@ -19,15 +19,15 @@ DESKTOP="$HOME/.local/share/applications"
 
 mkdir -p "$SHARE" "$BIN" "$DESKTOP"
 
-# Neuestes Release abfragen
+# Query latest release
 JSON=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")
 TAG=$(printf '%s' "$JSON" | grep -m1 '"tag_name"' | sed 's/.*: *"\(.*\)".*/\1/')
 URL=$(printf '%s' "$JSON" | grep '"browser_download_url"' | grep -m1 '\.jar"' | sed 's/.*: *"\(.*\)".*/\1/')
 
 [ -n "$TAG" ] || { echo "Couldn't find a release." >&2; exit 1; }
-[ -n "$URL" ] || { echo "No .jar-Asset in release $TAG." >&2; exit 1; }
+[ -n "$URL" ] || { echo "No .jar asset in release $TAG." >&2; exit 1; }
 
-# Update?
+# Up to date?
 if [ "$FORCE" -eq 0 ] && [ -f "$SHARE/VERSION" ] && [ -f "$SHARE/$APP.jar" ] && [ "$(cat "$SHARE/VERSION")" = "$TAG" ]; then
     echo "already up to date ($TAG). Use --force to reinstall."
     exit 0
@@ -38,24 +38,26 @@ curl -fsSL -o "$SHARE/$APP.jar.tmp" "$URL"
 mv "$SHARE/$APP.jar.tmp" "$SHARE/$APP.jar"
 printf '%s' "$TAG" > "$SHARE/VERSION"
 
-# Starter in PATH
+# Launcher in PATH
 cat > "$BIN/$APP" <<EOF
 #!/bin/sh
 exec java -jar "$SHARE/$APP.jar" "\$@"
 EOF
 chmod +x "$BIN/$APP"
 
-# Launcher-Entry(TUI -> Terminal=true)
+# Desktop entry (TUI -> Terminal=true)
 cat > "$DESKTOP/$APP.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Termail
-Comment=Terminal-Mailclient
+Comment=Terminal mail client
 Exec=$APP
 Terminal=true
 Categories=Network;Email;
 EOF
 
 command -v update-desktop-database >/dev/null && update-desktop-database "$DESKTOP" || true
+
+command -v java >/dev/null || echo "Warning: java not found in PATH, Termail needs a JRE." >&2
 
 echo "ready: $TAG"
