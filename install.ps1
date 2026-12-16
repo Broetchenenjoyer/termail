@@ -42,7 +42,7 @@ Set-Content -Path $verFile -Value $tag -NoNewline
 # Starter (config-path= wird vorangestellt, eigene Angabe danach kann sie überschreiben)
 $launcher = @'
 @echo off
-javaw -jar "%LOCALAPPDATA%\termail\termail.jar" "config-path=%APPDATA%\termail\config.lua" %*
+java -jar "%LOCALAPPDATA%\termail\termail.jar" "config-path=%APPDATA%\termail\config.lua" %*
 '@
 Set-Content -Path (Join-Path $Bin "$App.cmd") -Value $launcher -Encoding ASCII
 
