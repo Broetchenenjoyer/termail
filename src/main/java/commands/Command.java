@@ -9,15 +9,11 @@ public class Command {
     private final HashMap<String, String> values = new HashMap<>();
     private Finisher finish = null;
     private String starterKey = null;
-    private static int maxArgs = 0;
 
     private boolean launchAfterProtokols = false;
 
 
     public Command addRunner(String name, Runner<?> r) {
-        if (this.runners.values().size() > maxArgs) {
-            maxArgs = this.runners.values().size();
-        }
         this.runners.put(name, r);
         return this;
     }
@@ -27,9 +23,6 @@ public class Command {
     public Command addRunner(String name, Runner<?> r, boolean starter) {
         if (starter && starterKey == null) {
             starterKey = name;
-        }
-        if (this.runners.values().size() > maxArgs) {
-            maxArgs = this.runners.values().size();
         }
         this.runners.put(name, r);
         return this;
@@ -70,12 +63,6 @@ public class Command {
             }
         }
         return null;
-    }
-
-
-
-    public static int getMaxArgumentCount() {
-        return maxArgs;
     }
 
 
@@ -122,8 +109,8 @@ public class Command {
 
 
 
-    public Set<String> getParams() {
-        return runners.keySet();
+    public String[] getArguments() {
+        return runners.keySet().toArray(new String[0]);
     }
 
 

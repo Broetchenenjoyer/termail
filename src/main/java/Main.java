@@ -62,41 +62,64 @@ public class Main {
 
 
     private static void computeArgs(String[] args) {
-        StringJoiner unknownArgs = new StringJoiner("\n");
-        boolean unknown = false;
+        String[] names = new String[args.length];
+        for (int k = 0; k < args.length; k++) {
+            int eq = args[k].indexOf('=');
+            names[k] = eq < 0 ? args[k] : args[k].substring(0, eq);
+        }
+
+        StringJoiner unknownArgs = null;
 
         for (int i = 0; i < args.length; i++) {
-            Command c = null;
+            Command best = null;
+            int bestDistance = Integer.MAX_VALUE;
+            int bestMatches = 0;
 
-            for (var set : commands.entrySet()) {
-                for (int j = 0; j < set.getKey().length; j++) {
-                    if (set.getKey()[j].equals(args[i].split("=")[0])) {
-                        c = set.getValue();
-                        break;
+            for (Command cmd : commands.values()) {
+                String[] keys = cmd.getArguments();
+                int window = Math.min(keys.length, args.length - i);
+
+                int matches = 0;
+                boolean anchored = false;
+                for (String key : keys) {
+                    for (int j = 0; j < window; j++) {
+                        if (key.equals(names[i + j])) {
+                            matches++;
+                            if (j == 0)
+                                anchored = true;
+                            break;
+                        }
                     }
                 }
-                if (c != null) {
-                    break;
+
+                if (!anchored)
+                    continue; // args[i] muss zum Command gehören
+
+                int distance = keys.length - matches;
+                if (distance < bestDistance || (distance == bestDistance && matches > bestMatches)) {
+                    bestDistance = distance;
+                    bestMatches = matches;
+                    best = cmd;
                 }
             }
 
-            if (c == null) {
-                unknown = true;
+            if (best == null) {
+                if (unknownArgs == null)
+                    unknownArgs = new StringJoiner("\n");
                 unknownArgs.add("Unknown argument: " + args[i]);
                 continue;
             }
 
-            i = c.saveArgs(i, args);
+            i = best.saveArgs(i, args);
 
-            if (c.isLaunchAfterProtokols()) {
-                postProtokolCommands.add(c);
-            } else {
-                preProtokolCommands.add(c);
-            }
+            if (best.isLaunchAfterProtokols())
+                postProtokolCommands.add(best);
+            else
+                preProtokolCommands.add(best);
         }
 
-        if (unknown) {
-            System.err.println(unknownArgs.toString());
+        if (unknownArgs != null) {
+            System.err.println(unknownArgs);
             System.err.println("Use \"help\" to get an overview of commands");
         }
     }
