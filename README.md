@@ -29,6 +29,18 @@ You will have to restart your shell, to use the environment-variable
     Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
     .\termail-update.ps1
 
+Uninstall:
+
+run the script with --uninstall or -u
+
+Linux:
+
+    ./install.sh --uninstall
+
+Windows:
+
+    .\termail-update.ps1 --uninstall
+
 
 command stuff:
 I am too lazy to put the explanations here and keep it up to date so just copy and use the command.
