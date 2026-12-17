@@ -1,12 +1,15 @@
 #!/bin/sh
 # termail-update.sh: downloads the latest Termail release and installs/updates it
 # Usage: ./termail-update.sh [-f|--force|--reinstall]   (reinstall .jar even if up to date)
+#        ./termail-update.sh [-u|--uninstall]           (remove everything again)
 set -eu
 
 FORCE=0
+UNINSTALL=0
 for arg in "$@"; do
     case "$arg" in
         -f|--force|--reinstall) FORCE=1 ;;
+        -u|--uninstall) UNINSTALL=1 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -16,6 +19,15 @@ APP="termail"
 SHARE="$HOME/.local/share/$APP"
 BIN="$HOME/.local/bin"
 DESKTOP="$HOME/.local/share/applications"
+
+# Uninstall
+if [ "$UNINSTALL" -eq 1 ]; then
+    rm -f "$BIN/$APP" "$DESKTOP/$APP.desktop"
+    rm -rf "$SHARE"
+    command -v update-desktop-database >/dev/null && update-desktop-database "$DESKTOP" || true
+    echo "uninstalled."
+    exit 0
+fi
 
 mkdir -p "$SHARE" "$BIN" "$DESKTOP"
 

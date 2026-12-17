@@ -1,5 +1,6 @@
 # termail-update.ps1: downloads the latest Termail release and installs/updates it
 # Usage: .\termail-update.ps1 [-f|--force|--reinstall]   (reinstall .jar even if up to date)
+#        .\termail-update.ps1 [-u|--uninstall]           (remove everything again)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -9,10 +10,12 @@ function Fail($msg, $code = 1) {
     exit $code
 }
 
-$Force = $false
+$Force     = $false
+$Uninstall = $false
 foreach ($arg in $args) {
     switch -Regex ($arg) {
         '^(?i:-f|--?force|--?reinstall)$' { $Force = $true }
+        '^(?i:-u|--?uninstall)$'          { $Uninstall = $true }
         default { Fail "Unknown option: $arg" 2 }
     }
 }
@@ -23,6 +26,34 @@ $Share  = Join-Path $env:LOCALAPPDATA $App
 $Bin    = Join-Path $Share 'bin'
 $Config = Join-Path $env:APPDATA "$App\config.lua"   # default for config-path=
 $Start  = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+$Link   = Join-Path $Start 'Termail.lnk'
+
+# Uninstall
+if ($Uninstall) {
+    # Start menu entry
+    if (Test-Path $Link) { Remove-Item -Force $Link; Write-Host "removed start menu entry." }
+
+    # PATH entry
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($userPath) {
+        $parts = $userPath -split ';' | Where-Object { $_ -and ($_ -ne $Bin) }
+        $new   = $parts -join ';'
+        if ($new -ne $userPath.TrimEnd(';')) {
+            [Environment]::SetEnvironmentVariable('Path', $new, 'User')
+            Write-Host "removed $Bin from PATH."
+        }
+    }
+
+    # Program files (jar, VERSION, launcher)
+    if (Test-Path $Share) { Remove-Item -Recurse -Force $Share; Write-Host "removed $Share." }
+
+    # Config directory
+    $cfgDir = Split-Path $Config
+    if (Test-Path $cfgDir) { Remove-Item -Recurse -Force $cfgDir; Write-Host "removed $cfgDir." }
+
+    Write-Host "uninstalled."
+    exit 0
+}
 
 New-Item -ItemType Directory -Force -Path $Share, $Bin, (Split-Path $Config) | Out-Null
 
@@ -63,7 +94,7 @@ if (($userPath -split ';') -notcontains $Bin) {
 }
 
 # Start menu entry (opens a console window)
-$sc = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $Start 'Termail.lnk'))
+$sc = (New-Object -ComObject WScript.Shell).CreateShortcut($Link)
 $sc.TargetPath       = Join-Path $Bin "$App.cmd"
 $sc.WorkingDirectory = $env:USERPROFILE
 $sc.Description      = 'Terminal mail client'
