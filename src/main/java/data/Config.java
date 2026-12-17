@@ -50,9 +50,9 @@ public class Config {
         if (mails.istable()) {
             for (int i = 1; i <= mails.length(); i++) {
                 LuaValue login = mails.get(i);
-                Credentials c = new Credentials(login.get("mail").tojstring(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"));
+                Credentials c = new Credentials(login.get("mail").tojstring().toLowerCase(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"));
                 if (!c.isBlank()) {
-                    credentials.put(login.get("mail").tojstring(), c);
+                    credentials.put(login.get("mail").tojstring().toLowerCase(), c);
                 }
             }
         }
@@ -66,7 +66,7 @@ public class Config {
                 LuaValue server = servers.get(i);
                 LuaValue smtp = server.get("smtp");
                 LuaValue imap = server.get("imap");
-                MailServer mServer = new MailServer(smtp.get("adr").tojstring(), smtp.get("port").toint(), imap.get("adr").tojstring(), imap.get("port").toint());
+                MailServer mServer = new MailServer(smtp.get("adr").tojstring().toLowerCase(), smtp.get("port").toint(), imap.get("adr").tojstring(), imap.get("port").toint());
                 if (!mServer.isBlank()) {
                     mailServers.put(server.get("mail_domain").tojstring(), mServer);
                 }

@@ -4,6 +4,9 @@ public interface Runner<T> {
     public String run(T value);
 
     public default T parse(String s) {
+        if(s == null) {
+            return null;
+        }
         try {
             return (T) s.split("=")[1];
         } catch (IndexOutOfBoundsException e) {

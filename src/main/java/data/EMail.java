@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import web.*;
@@ -82,6 +83,33 @@ public class EMail {
 
     public boolean isSendable() {
         return this.sender != null && this.reciever != null && this.subject != null && this.body != null;
+    }
+
+
+
+    public String getMissingFields() {
+        if(this.isSendable()){
+            return null;
+        }
+
+        StringJoiner result = new StringJoiner(",");
+        if(this.sender == null) {
+            result.add("sender");
+        }
+
+        if(this.reciever == null) {
+            result.add("reciever");
+        }
+
+        if(this.subject == null) {
+            result.add("subject");
+        }
+
+        if(this.body == null) {
+            result.add("body");
+        }
+
+        return result.toString();
     }
 
 

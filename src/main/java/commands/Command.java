@@ -8,7 +8,7 @@ public class Command {
     private final HashMap<String, Runner<?>> runners = new HashMap<>();
     private final HashMap<String, String> values = new HashMap<>();
     private Finisher finish = null;
-    private Runner<?> starter = null;
+    private String starterKey = null;
 
     private boolean launchAfterProtokols = false;
 
@@ -21,11 +21,10 @@ public class Command {
 
 
     public Command addRunner(String name, Runner<?> r, boolean starter) {
-        if (starter && this.starter == null) {
-            this.starter = r;
-        } else {
-            this.runners.put(name, r);
+        if (starter && starterKey == null) {
+            starterKey = name;
         }
+        this.runners.put(name, r);
         return this;
     }
 
@@ -68,17 +67,6 @@ public class Command {
 
 
 
-    /**
-     * Idk, how I want to do this so this is my first itteration
-     *
-     * it should take the values you want for your runners and saves them with the key for the runner.
-     * so once you want to run the command you dont need to go through all args again.
-     * it takes the starting index of args to minimize time spent on itterating over the List and returns the index of the last used arg so you can skip the used ones in main.
-     *
-     * @return the index of the last used argument
-     * @param start the index on which to start saving the values(so you dont have to go through the entire Array)
-     * @param args the runtime arguments you set in your execution command
-     */
     public int saveArgs(int start, String[] args) {
         int result = -1;
 
@@ -102,9 +90,17 @@ public class Command {
 
     public String run() {
         StringJoiner reply = new StringJoiner("\n");
+        if (starterKey != null) {
+            reply.add(runners.get(starterKey).execute(starterKey + (getKeyCount(starterKey) - 1)));
+        }
+
         for (var set : values.entrySet()) {
+            if (runners.get(resolveKey(set.getKey())) == null) {
+                continue;
+            }
             reply.add(runners.get(resolveKey(set.getKey())).execute(set.getValue()));
         }
+
         if (finish != null) {
             reply.add(finish.finish());
         }
@@ -127,8 +123,8 @@ public class Command {
 
     public String getExplanations() {
         StringJoiner result = new StringJoiner("\n");
-        if(starter != null) {
-            result.add("Starter:\n" + starter.explanation());
+        if (starterKey != null) {
+            result.add("Starter:\n" + runners.get(starterKey).explanation());
         }
         for (Runner<?> r : runners.values()) {
             result.add(r.explanation());
