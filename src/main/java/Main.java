@@ -62,13 +62,15 @@ public class Main {
 
 
     private static void computeArgs(String[] args) {
+        StringJoiner unknownArgs = new StringJoiner("\n");
         boolean unknown = false;
+
         for (int i = 0; i < args.length; i++) {
             Command c = null;
 
             for (var set : commands.entrySet()) {
-                for (String key : set.getKey()) {
-                    if (key.equals(args[i].split("=")[0])) {
+                for (int j = 0; j < set.getKey().length; j++) {
+                    if (set.getKey()[j].equals(args[i].split("=")[0])) {
                         c = set.getValue();
                         break;
                     }
@@ -80,7 +82,7 @@ public class Main {
 
             if (c == null) {
                 unknown = true;
-                System.err.println("Unknown argument: " + args[i]);
+                unknownArgs.add("Unknown argument: " + args[i]);
                 continue;
             }
 
@@ -92,7 +94,9 @@ public class Main {
                 preProtokolCommands.add(c);
             }
         }
+
         if (unknown) {
+            System.err.println(unknownArgs.toString());
             System.err.println("Use \"help\" to get an overview of commands");
         }
     }

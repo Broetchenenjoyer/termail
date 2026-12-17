@@ -114,10 +114,12 @@ public class Tui {
             running = false;
             return;
         }
+
         if (confirmPrompt != null) {
             confirmKey(op);
             return;
         }
+
         switch (focus) {
         case ACCOUNTS -> {
             if (open) {
@@ -133,6 +135,7 @@ public class Tui {
                 }
             }
         }
+
         case FOLDERS -> {
             if (open) {
                 dropdownKey(op, folders.size(), this::changeDir);
@@ -147,6 +150,7 @@ public class Tui {
                 }
             }
         }
+
         case LIST -> {
             switch (op) {
             case UP -> sel = Math.max(0, sel - 1);
@@ -161,6 +165,7 @@ public class Tui {
             }
             }
         }
+
         case DETAIL -> {
             switch (op) {
             case UP -> detailScroll = Math.max(0, detailScroll - 1);
