@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.IntConsumer;
+import java.util.regex.*;
 import org.jline.keymap.BindingReader;
 import org.jline.keymap.KeyMap;
 import org.jline.terminal.Attributes;
@@ -16,7 +17,7 @@ import org.jline.utils.InfoCmp.Capability;
 import web.*;
 
 public class Tui {
-    private enum Op { UP, DOWN, LEFT, RIGHT, PGUP, PGDN, TAB, ENTER, DELETE, ESC, QUIT, NONE }
+    private enum Op { UP, DOWN, LEFT, RIGHT, PGUP, PGDN, TAB, ENTER, DELETE, ESC, QUIT, YES, NO, NONE }
     private enum Focus { ACCOUNTS, FOLDERS, LIST, DETAIL }
 
     private static final int PAGE = 32;
@@ -24,6 +25,7 @@ public class Tui {
     private static final String REV = "\033[7m";
     private static final String BOLD = "\033[1m";
     private static final String RESET = "\033[0m";
+    private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"]*[^\\s<>\".,;:!?)\\]]");
 
     private final Config cfg;
     private Terminal term;
@@ -37,6 +39,11 @@ public class Tui {
     private boolean open = false; // Dropdown offen
     private int ddSel = 0, ddTop = 0;
     private boolean running = true;
+
+    // Confirmation Dialog
+    private String confirmPrompt;   // != null => Dialog aktiv
+    private boolean confirmYes;     // aktuelle Auswahl
+    private Runnable confirmAction; // wird bei "yes" ausgeführt
 
     public Tui(Config cfg) throws Exception {
         this.cfg = cfg;
@@ -81,6 +88,8 @@ public class Tui {
         km.bind(Op.ENTER, "\r", "\n");
         km.bind(Op.ESC, KeyMap.esc());
         km.bind(Op.QUIT, KeyMap.ctrl('C'));
+        km.bind(Op.YES, "y", "Y");
+        km.bind(Op.NO, "n", "N");
         km.setNomatch(Op.NONE);
         km.setAmbiguousTimeout(100);
         return km;
@@ -103,6 +112,10 @@ public class Tui {
     private synchronized void handle(Op op) {
         if (op == Op.QUIT) {
             running = false;
+            return;
+        }
+        if (confirmPrompt != null) {
+            confirmKey(op);
             return;
         }
         switch (focus) {
@@ -163,6 +176,73 @@ public class Tui {
     }
 
 
+
+    // ---------- Confirmation Dialog ----------
+
+    /** Öffnet einen Bestätigungsdialog. Bei "yes" wird onYes ausgeführt. Default: no. */
+    private void confirm(String prompt, Runnable onYes) {
+        confirmPrompt = oneLine(prompt);
+        confirmYes = false;
+        confirmAction = onYes;
+    }
+
+
+
+    private void confirmKey(Op op) {
+        switch (op) {
+        case LEFT -> confirmYes = true;
+        case RIGHT -> confirmYes = false;
+        case TAB -> confirmYes = !confirmYes;
+        case YES -> finishConfirm(true);
+        case NO, ESC -> finishConfirm(false);
+        case ENTER -> finishConfirm(confirmYes);
+        default -> {
+        }
+        }
+    }
+
+
+
+    private void finishConfirm(boolean yes) {
+        Runnable a = confirmAction;
+        confirmPrompt = null;
+        confirmAction = null;
+        if (yes && a != null)
+            a.run();
+    }
+
+
+
+    private String confirmBox(int w, int h) {
+        String yes = "[yes]", no = "[no]";
+        int btnLen = yes.length() + 3 + no.length();
+        String prompt = confirmPrompt.length() > w - 6 ? confirmPrompt.substring(0, Math.max(0, w - 6)) : confirmPrompt;
+        int inner = Math.max(prompt.length(), btnLen) + 2;
+        int x = Math.max(1, (w - inner - 2) / 2 + 1);
+        int y = Math.max(1, (h - 5) / 2 + 1);
+
+        String btns = (confirmYes ? REV + yes + RESET : yes) + "   " + (confirmYes ? no : REV + no + RESET);
+
+        StringBuilder b = new StringBuilder();
+        b.append(at(y, x)).append("┌").append("─".repeat(inner)).append("┐");
+        b.append(at(y + 1, x)).append("│").append(center(prompt, prompt.length(), inner)).append("│");
+        b.append(at(y + 2, x)).append("│").append(" ".repeat(inner)).append("│");
+        b.append(at(y + 3, x)).append("│").append(center(btns, btnLen, inner)).append("│");
+        b.append(at(y + 4, x)).append("└").append("─".repeat(inner)).append("┘").append(RESET);
+        return b.toString();
+    }
+
+
+
+    /** Zentriert s; visLen = sichtbare Länge (ohne ANSI). */
+    private static String center(String s, int visLen, int w) {
+        int pad = Math.max(0, w - visLen);
+        return " ".repeat(pad / 2) + s + " ".repeat(pad - pad / 2);
+    }
+
+
+
+    // ---------- Dropdown / Navigation ----------
 
     private void openDropdown(int current) {
         open = true;
@@ -254,6 +334,12 @@ public class Tui {
     private void deleteMail() {
         if (mails.isEmpty())
             return;
+        confirm("Mail wirklich löschen?", this::doDeleteMail);
+    }
+
+
+
+    private void doDeleteMail() {
         try {
             EMail m = mails.get(sel);
             IMAP imap = cfg.getIMAP(emails.get(accIdx));
@@ -306,18 +392,48 @@ public class Tui {
         List<String> out = new ArrayList<>();
         w = Math.max(10, w);
         for (String line : sanitize(text).split("\n", -1)) {
+            List<int[]> urls = new ArrayList<>();
+            Matcher m = URL.matcher(line);
+            while (m.find())
+                urls.add(new int[] { m.start(), m.end() });
+
+            int off = 0; // Start des aktuellen Abschnitts in line
+            String rest = line;
             if (cfg.wantsTextWrapped()) {
-                while (line.length() > w) {
-                    int cut = line.lastIndexOf(' ', w);
+                while (rest.length() > w) {
+                    int cut = rest.lastIndexOf(' ', w);
                     if (cut <= 0)
                         cut = w;
-                    out.add(line.substring(0, cut));
-                    line = line.substring(cut).stripLeading();
+                    out.add(link(line, off, off + cut, urls));
+                    String next = rest.substring(cut);
+                    String stripped = next.stripLeading();
+                    off += cut + (next.length() - stripped.length());
+                    rest = stripped;
                 }
             }
-            out.add(line);
+            out.add(link(line, off, line.length(), urls));
         }
         return out;
+    }
+
+
+
+    /** Gibt line[s,e) zurück; URL-Anteile darin werden als OSC-8-Link mit der vollen URL markiert. */
+    private static String link(String line, int s, int e, List<int[]> urls) {
+        StringBuilder b = new StringBuilder();
+        int pos = s;
+        for (int[] u : urls) {
+            int a = Math.max(u[0], s), z = Math.min(u[1], e);
+            if (a >= z)
+                continue;
+            String url = line.substring(u[0], u[1]);
+            b.append(line, pos, a);
+            b.append("\033]8;id=").append(Integer.toHexString(url.hashCode())).append(';').append(url).append("\033\\");
+            b.append(line, a, z);
+            b.append("\033]8;;\033\\");
+            pos = z;
+        }
+        return b.append(line, pos, e).toString();
     }
 
 
@@ -331,9 +447,17 @@ public class Tui {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (c == '\033') {
-                int j = s.indexOf('m', i);
-                if (j < 0)
-                    break;
+                int j;
+                if (i + 1 < s.length() && s.charAt(i + 1) == ']') {
+                    j = s.indexOf("\033\\", i);
+                    if (j < 0)
+                        break;
+                    j++; // letztes Zeichen der Sequenz ('\\')
+                } else {
+                    j = s.indexOf('m', i);
+                    if (j < 0)
+                        break;
+                }
                 b.append(s, i, j + 1);
                 i = j;
             } else if (vis < w) {
@@ -403,6 +527,8 @@ public class Tui {
             boolean acc2 = focus == Focus.ACCOUNTS;
             sb.append(dropdown(acc2 ? emails : folders, acc2 ? 2 : lw + 5, acc2 ? lw : rw, rows));
         }
+        if (confirmPrompt != null)
+            sb.append(confirmBox(w, h));
         term.writer().print(sb);
         term.writer().flush();
     }
