@@ -47,6 +47,12 @@ public class EMail {
 
 
 
+    public EMail setDate() {
+        return this;
+    }
+
+
+
     public EMail setBody(String body) {
         this.body = body;
         return this;

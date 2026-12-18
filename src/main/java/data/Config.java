@@ -4,9 +4,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
@@ -172,6 +175,21 @@ public class Config {
 
 
 
+    public String getMailInTemplate(EMail mail) throws IOException {
+        File template;
+        if ((template = templates.get(mail.getSender())) == null) {
+            return mail.getMailBody();
+        }
+
+        String body = Files.readString(template.toPath())
+                          .replace("[[from]]", mail.getSender())
+                          .replace("[[date]]", LocalDate.now().format(DateTimeFormatter.ofPattern("d. MMMM yyyy"))
+                          .replace("[[body]]", mail.getMailBody()));
+        return body;
+    }
+
+
+
     public Credentials getCredentials(String mail) {
         return credentials.get(mail);
     }
@@ -254,7 +272,8 @@ public class Config {
                             -- spam_folder only works if you set the spam action to move
                             -- spam_folder = "Your Spam Destination",
 
-                            -- [[body]] is the key to be replaced with your Message, so if it is not in the .html your Message will not be included in the .html
+                            -- keys in the .html: [[from]] [[body]] [[date]]
+                            -- if the keys aren't present, the .html will be sent as is
                             -- template = "path/to/your/template.html",
 
                             -- Decide what to do with E-Mails that got flaged as SPAM. action are:
