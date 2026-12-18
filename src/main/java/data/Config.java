@@ -16,19 +16,18 @@ import web.*;
 
 public class Config {
 
-    public static final int NONE = -1, HIDE = 0, DELETE = 1, MOVE = 2;
     private static final Globals globals = JsePlatform.standardGlobals();
 
     private final File config;
 
     private final HashMap<String, Credentials> credentials = new HashMap<>();
     private final HashMap<String, MailServer> mailServers = new HashMap<>();
+    private final HashMap<String, File> templates = new HashMap<>();
     private final HashMap<String, IMAP> imapClients = new HashMap<>();
 
     private final List<String> spamDomains = new ArrayList<>();
     private final List<String> spamMails = new ArrayList<>();
     private final List<Pattern> spamRegex = new ArrayList<>();
-    private int spamAction = HIDE;
     private String spamDestination = null;
 
     private boolean linewrap = false;
@@ -40,7 +39,11 @@ public class Config {
 
         if (!config.exists() || Files.size(config.toPath()) < 1) {
             generateConfig(config.toPath());
-            throw new RuntimeException("Your .lua config was just generated at: " + path + "\nSince there are no ways to access any of your E-Mails the programm ends here.\nTo use the programm go to the config and define the Mails and corresponding servers");
+            throw new RuntimeException("""
+                Your .lua config was just generated at: """ + path + """
+                Since there are no ways to access any of your E-Mails the programm ends here.
+                To use the programm go to the config and define the Mails and corresponding servers
+                """);
         }
 
         globals.loadfile(config.getPath()).call();
@@ -50,8 +53,12 @@ public class Config {
         if (mails.istable()) {
             for (int i = 1; i <= mails.length(); i++) {
                 LuaValue login = mails.get(i);
-                Credentials c = new Credentials(login.get("mail").tojstring().toLowerCase(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"));
+                String template = login.get("template").optjstring(null);
+                Credentials c = new Credentials(login.get("mail").tojstring().toLowerCase(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"), login.get("spam_action").optjstring("hide"));
                 if (!c.isBlank()) {
+                    if (template != null) {
+                        templates.put(login.get("mail").tojstring(), new File(template));
+                    }
                     credentials.put(login.get("mail").tojstring().toLowerCase(), c);
                 }
             }
@@ -109,27 +116,6 @@ public class Config {
                     for (int i = 1; i <= regexs.length(); i++) {
                         spamRegex.add(Pattern.compile(regexs.get(i).tojstring()));
                     }
-                }
-            }
-
-            if (!spamfilter.get("action").isnil()) {
-                switch (spamfilter.get("action").tojstring().split(" ")[0]) {
-                case "move" -> {
-                    spamAction = MOVE;
-                    String[] parts = spamfilter.get("action").tojstring().split(" ");
-                    if (parts.length < 1) {
-                        spamDestination = parts[1];
-                    }
-                }
-                case "hide" -> {
-                    spamAction = HIDE;
-                }
-                case "delete" -> {
-                    spamAction = DELETE;
-                }
-                case "none" -> {
-                    spamAction = NONE;
-                }
                 }
             }
         }
@@ -222,12 +208,6 @@ public class Config {
 
 
 
-    public int getSpamAction() {
-        return spamAction;
-    }
-
-
-
     public String getSpamDestination() {
         return spamDestination;
     }
@@ -269,7 +249,20 @@ public class Config {
                         {
                             mail = "",
                             pw = "",
-                            starting_folder = "INBOX"
+                            -- starting_folder = "INBOX",
+
+                            -- spam_folder only works if you set the spam action to move
+                            -- spam_folder = "Your Spam Destination",
+
+                            -- [[body]] is the key to be replaced with your Message, so if it is not in the .html your Message will not be included in the .html
+                            -- template = "path/to/your/template.html",
+
+                            -- Decide what to do with E-Mails that got flaged as SPAM. action are:
+                            -- "hide" (doesn't show up in your tui and is the default), 
+                            -- "delete" (deletes the mails directly),
+                            -- "move [destination]" (moves the mails to your specified destination)
+                            -- "none"
+                            -- spam_action = "hide",
                         },
                     },
 
@@ -284,7 +277,6 @@ public class Config {
 
                     -- everyone has some prefferences to how the text should look
                     text = {
-                        max_linebreak_count = 1,
                         textwrap = false,
                         emulate_html_mails = true,
                     },
@@ -302,16 +294,7 @@ public class Config {
                                 "(?i)Black Friday",
                             },
                         },
-
-                        -- Decide what to do with E-Mails that got flaged as SPAM action are:
-                        -- "hide" (doesn't show up in your tui and is the default), 
-                        -- "delete" (deletes the mails directly),
-                        -- "move [destination]" (moves the mails to your specified destination)
-                        -- "none"
-                        action = "hide",
-                        
-                        -- I hate spam, have multiple E-Mails and dont want to make a spamfilter for all of them, so here we are
-                    },
+                   },
                 }
                 """);
     }

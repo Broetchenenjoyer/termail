@@ -44,6 +44,7 @@ public class Main {
             postProtokolCommands = null;
             preProtokolCommands = null;
             args = null;
+            builder = null;
 
             if (ui) {
                 new Tui(cfg);

@@ -88,24 +88,24 @@ public class EMail {
 
 
     public String getMissingFields() {
-        if(this.isSendable()){
+        if (this.isSendable()) {
             return null;
         }
 
         StringJoiner result = new StringJoiner(",");
-        if(this.sender == null) {
+        if (this.sender == null) {
             result.add("sender");
         }
 
-        if(this.reciever == null) {
+        if (this.reciever == null) {
             result.add("reciever");
         }
 
-        if(this.subject == null) {
+        if (this.subject == null) {
             result.add("subject");
         }
 
-        if(this.body == null) {
+        if (this.body == null) {
             result.add("body");
         }
 

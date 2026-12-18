@@ -1,11 +1,11 @@
 package web;
 
+import data.*;
 import java.io.*;
 import java.nio.charset.Charset;
 import java.util.*;
 import java.util.regex.*;
 import java.util.stream.Collectors;
-import data.*;
 
 public class IMAP extends TLS {
     private static final Pattern LITERAL = Pattern.compile("\\{(\\d+)\\}$");
@@ -51,14 +51,14 @@ public class IMAP extends TLS {
                     continue;
                 }
 
-                switch (cfg.getSpamAction()) {
-                case Config.HIDE -> {
+                switch (credential.SPAMACTION) {
+                case "hide" -> {
                     if (inSpamDir) {
                         mails.add(m);
                     }
                 }
 
-                case Config.MOVE -> {
+                case "move" -> {
                     if (inSpamDir) {
                         mails.add(m);
                     } else {
@@ -66,7 +66,7 @@ public class IMAP extends TLS {
                     }
                 }
 
-                case Config.DELETE -> {
+                case "delete" -> {
                     toDelete.add(m);
                 }
 
