@@ -175,9 +175,11 @@ public class Config {
 
 
 
-    public String getMailInTemplate(EMail mail) throws IOException {
+    public String getMailInTemplate(EMail mail, File f) throws IOException {
         File template;
-        if ((template = templates.get(mail.getSender())) == null) {
+        if (f != null) {
+            template = f;
+        } else if ((template = templates.get(mail.getSender())) == null) {
             return mail.getMailBody();
         }
 

@@ -78,7 +78,7 @@ public class SMTP extends TLS {
             connect(cfg.getMailServer(getDomain(mail.getSender())).SMTP, cfg.getMailServer(getDomain(mail.getSender())).SMTPPORT);
             auth(cfg.getCredentials(mail.getSender()));
 
-            String body = cfg.getMailInTemplate(mail);
+            String body = cfg.getMailInTemplate(mail, null);
             String encSubject = "=?UTF-8?B?" + Base64.getEncoder().encodeToString(mail.getSubject().getBytes(StandardCharsets.UTF_8)) + "?=";
             send("MAIL FROM:<" + mail.getSender() + ">");
             expect(250);

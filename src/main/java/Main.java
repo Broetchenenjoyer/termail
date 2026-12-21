@@ -1,5 +1,6 @@
 import commands.*;
 import data.*;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -353,6 +354,38 @@ public class Main {
                     attachment="path/to/your/file"
                     Specify the path for the file you wish to attach to your mail.
                     You can have multiple attachment statements to add multiple files.
+                    """;
+                             }
+                         })
+                         .addRunner("html", new Runner<File>() {
+                             @Override
+                             public String run(File f) {
+                                 if (!f.exists()) {
+                                     return "html=" + f.getPath() + " was not found";
+                                 }
+                                 try {
+                                     builder.setBody(cfg.getMailInTemplate(builder, f));
+                                 } catch (IOException e) {
+                                     return "html could not be parsed";
+                                 }
+                                 return "html set to: " + f.getPath();
+                             }
+
+                             @Override
+                             public File parse(String s) {
+                                 try {
+                                     return new File(s.split("=")[1]);
+                                 } catch (Exception e) {
+                                     return null;
+                                 }
+                             }
+
+                             @Override
+                             public String explanation() {
+                                 return """
+                    html="path/to/your/template"
+                    Specify if and which template you want to use for the E-Mail you send.
+                    the last value will be used, and if the template isn't found the mail does not get sent.
                     """;
                              }
                          })
