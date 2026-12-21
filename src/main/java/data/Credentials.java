@@ -5,6 +5,7 @@ import java.util.Base64;
 
 public class Credentials {
     public final String MAIL, PW, B64, STARTDIR, SPAMDIR, SPAMACTION;
+    private String dateFormat;
 
     public Credentials(String mail, String pw, String startDir, String spamDir, String spamAction) {
 
@@ -15,6 +16,20 @@ public class Credentials {
         this.SPAMDIR = spamDir;
         this.SPAMACTION = spamAction;
     }
+
+
+
+    public void setDateFormat(String s) {
+        dateFormat = s;
+    }
+
+
+
+    public String getDateFormat() {
+        return dateFormat;
+    }
+
+
 
     public boolean isBlank() {
         return MAIL.isBlank() || PW.isBlank() || STARTDIR.isBlank() || SPAMDIR.isBlank() || B64.isBlank();

@@ -9,7 +9,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
@@ -58,9 +57,10 @@ public class Config {
                 LuaValue login = mails.get(i);
                 String template = login.get("template").optjstring(null);
                 Credentials c = new Credentials(login.get("mail").tojstring().toLowerCase(), login.get("pw").tojstring(), login.get("starting_folder").optjstring("INBOX"), login.get("spam_folder").optjstring("Spam"), login.get("spam_action").optjstring("hide"));
+                c.setDateFormat(login.get("").optjstring("d. MMMM yyyy"));
                 if (!c.isBlank()) {
                     if (template != null) {
-                        templates.put(login.get("mail").tojstring(), new File(template));
+                        templates.put(login.get("mail").tojstring().toLowerCase(), new File(template));
                     }
                     credentials.put(login.get("mail").tojstring().toLowerCase(), c);
                 }
@@ -181,11 +181,23 @@ public class Config {
             return mail.getMailBody();
         }
 
-        String body = Files.readString(template.toPath())
-                          .replace("[[from]]", mail.getSender())
-                          .replace("[[date]]", LocalDate.now().format(DateTimeFormatter.ofPattern("d. MMMM yyyy"))
-                          .replace("[[body]]", mail.getMailBody()));
-        return body;
+        return Files.readString(template.toPath())
+            .replace("[[from]]", escapeHtml(mail.getSender()))
+            .replace("[[date]]", LocalDate.now().format(DateTimeFormatter.ofPattern(this.getCredentials(mail.getSender()).getDateFormat())))
+            .replace("[[subject]]", escapeHtml(mail.getSubject()))
+            .replace("[[body]]", escapeHtml(mail.getMailBody()).replace("\n", "<br>\n"));
+    }
+
+
+
+    private static String escapeHtml(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;");
     }
 
 
@@ -272,16 +284,17 @@ public class Config {
                             -- spam_folder only works if you set the spam action to move
                             -- spam_folder = "Your Spam Destination",
 
-                            -- keys in the .html: [[from]] [[body]] [[date]]
+                            -- keys in the .html: [[from]] [[subhect]] [[body]] [[date]]
                             -- if the keys aren't present, the .html will be sent as is
                             -- template = "path/to/your/template.html",
 
                             -- Decide what to do with E-Mails that got flaged as SPAM. action are:
                             -- "hide" (doesn't show up in your tui and is the default), 
                             -- "delete" (deletes the mails directly),
-                            -- "move [destination]" (moves the mails to your specified destination)
+                            -- "move destination" (moves the mails to your specified destination)
                             -- "none"
                             -- spam_action = "hide",
+                            -- date_format = "d. MMMM yyyy",
                         },
                     },
 
@@ -296,7 +309,7 @@ public class Config {
 
                     -- everyone has some prefferences to how the text should look
                     text = {
-                        textwrap = false,
+                        linewrap = false,
                         emulate_html_mails = true,
                     },
                     
